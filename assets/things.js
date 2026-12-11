@@ -1266,6 +1266,11 @@ function Coin(me, solid) {
   me.group = "coin";
   me.width = 5;
   me.height = 7;
+  // The coin face is drawn round in a 7x7-unit sprite (centered on
+  // the narrower collision box when drawn, see sprites.js), so it
+  // is round with square pixels instead of a tall oval.
+  me.spritewidth = 7;
+  me.spriteheight = 7;
   me.nofall = me.coin = me.nofire = me.nocollidechar = me.nokillend = me.onlyupsolids = me.skipoverlaps = true;
   me.tolx = 0;
   me.toly = unitsized2;
@@ -1462,6 +1467,9 @@ function playerGetsBig(me, noanim) {
   else addClass(me, "large");
 }
 function playerGetsSmall(me) {
+  // CHEAT: Always Fire Flower — fire Mario never shrinks, not even
+  // for the shrink animation's first frame.
+  if(window.cheats && window.cheats.fire) return;
   var bottom = player.bottom;
   // pause();
   me.keys.down = 0;
@@ -1501,6 +1509,13 @@ function playerGetsFire(me) {
   player.shrooming = false;
 }
 function setPlayerSizeSmall(me) {
+  // CHEAT: Always Fire Flower — a full-height Mario is never cut
+  // down to small size, whatever path asks for it (a stomp or a
+  // landing in the same step as a hit used to shrink him for one
+  // rendered frame before the cheat restored him). A fresh player
+  // being constructed has no height yet and still starts small;
+  // placePlayer/upkeep then raise him to fire form.
+  if(window.cheats && window.cheats.fire && me.height >= 16) return;
   setSize(me, 8, 8, true);
   updateSize(me);
 }
@@ -2140,6 +2155,10 @@ function killPlayer(me, big) {
   }
   // Otherwise it's just a regular (enemy, time, etc.) kill
   else {
+    // CHEAT: Always Fire Flower — a hit never powers Mario down,
+    // so his height cannot dip for a frame before the cheat's
+    // upkeep restores him (upkeep.js also re-checks after steps).
+    if(!big && window.cheats && window.cheats.fire) return;
     // If Player can survive this, just power down
     if(!big && me.power > 1) {
       AudioPlayer.play("Power Down");

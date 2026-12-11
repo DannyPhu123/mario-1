@@ -439,6 +439,9 @@ function drawThingOnCanvas(context, me) {
   if(me.hidden) return;
   var leftc = me.left,
       topc = me.top;
+  // A coin's round 7-unit sprite is centered on its 5-unit
+  // collision box.
+  if(me.group == "coin") leftc -= unitsize;
   // Skip anything fully off-screen. Things behind the player used to
   // still be "drawn" every frame (invisible drawImage calls), which
   // cost more and more the further into a level you got.

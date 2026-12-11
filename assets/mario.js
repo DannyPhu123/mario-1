@@ -114,18 +114,16 @@ function resetMeasurements() {
 // portrait phones a 620px-wide virtual window; that view is already
 // ~19x15 tiles, so it is kept as-is with the touch controls below.
 //
-// The sprite art comes from the NES framebuffer, whose pixels were
-// displayed 5:4 (wider than tall) on a 4:3 television. Drawing those
-// pixels square made Mario tall and skinny, coins tall ovals and the
-// ground pattern's cells narrow. layoutGameView therefore applies
-// exactly that one original pixel aspect, then fits the resulting
-// display rectangle into the window with a single scale at every
-// window size: no additional horizontal or vertical stretch, ever.
+// The canvas backing store is displayed with square pixels: its
+// CSS width and height always keep the backing store's own ratio,
+// fitted into the window ("contain") with one single scale for both
+// axes at every window size. No pixel-aspect factor is applied, so
+// an 8x8 ground tile stays square and Mario keeps the proportions
+// he has in the backing store, wide or narrow window alike.
 //
 // Unitsize must stay EVEN: the sprite painter expands sprites
 // pixel-by-pixel by scale = unitsize / 2, and a fractional scale
 // shears every sprite into stripes.
-window.DISPLAY_PIXEL_ASPECT = 5 / 4;
 
 function computeUnitsize() {
   var w = window.innerWidth || 0,
@@ -160,37 +158,36 @@ function gameViewHeight() {
   return 120 * (window.unitsize || 4);
 }
 
-// Fit the logical view into the current window: first the original
-// 5:4 pixel aspect, then one fit scale for both axes, centered, and
-// move the HUD and any floating texts with it. On a tall portrait
+// Fit the logical view into the current window with square pixels:
+// one contain scale for both axes, centered, and move the HUD and
+// any floating texts with that same scale. On a tall portrait
 // phone the view stays at the top and the strip below stays black
 // for touch controls.
 function layoutGameView() {
   if(!window.viewPixelWidth || !window.viewPixelHeight) return;
-  var displayWidth = viewPixelWidth * DISPLAY_PIXEL_ASPECT,
-      scale = Math.min(window.innerWidth / displayWidth,
+  var scale = Math.min(window.innerWidth / viewPixelWidth,
                        window.innerHeight / viewPixelHeight);
   if(scale > 2) scale = 2;
   if(!(scale > 0)) scale = 1;
   window.viewScale = scale;
-  window.viewScaleX = scale * DISPLAY_PIXEL_ASPECT;
+  window.viewScaleX = scale;
   window.viewScaleY = scale;
-  window.viewOffsetX = Math.max(0, (window.innerWidth - displayWidth * scale) / 2);
+  window.viewOffsetX = Math.max(0, (window.innerWidth - viewPixelWidth * scale) / 2);
   window.viewOffsetY = Math.max(0, (window.innerHeight - viewPixelHeight * scale) / 2);
   if(window.innerHeight > viewPixelHeight * scale * 1.8)
     window.viewOffsetY = 0;
   if(window.canvas) {
     canvas.style.left = viewOffsetX + "px";
     canvas.style.top = viewOffsetY + "px";
-    canvas.style.width = (viewPixelWidth * viewScaleX) + "px";
-    canvas.style.height = (viewPixelHeight * viewScaleY) + "px";
+    canvas.style.width = (viewPixelWidth * scale) + "px";
+    canvas.style.height = (viewPixelHeight * scale) + "px";
   }
   if(window.data && data.display) {
     data.display.style.left = viewOffsetX + "px";
     data.display.style.top = viewOffsetY + "px";
     data.display.style.width = viewPixelWidth + "px";
     data.display.style.transformOrigin = "0 0";
-    data.display.style.transform = "scale(" + viewScaleX + "," + viewScaleY + ")";
+    data.display.style.transform = "scale(" + scale + "," + scale + ")";
   }
   if(window.texts)
     for(var i = 0; i < texts.length; ++i)
@@ -198,15 +195,15 @@ function layoutGameView() {
 }
 
 // A floating text element stores its logical (view) coordinates in
-// .left/.top; its on-screen position follows the view layout.
+// .left/.top; its on-screen position follows the view layout, with
+// the same single square-pixel scale as the canvas.
 function positionTextElement(element) {
   if(!element || !element.style) return;
-  var scaleX = window.viewScaleX || window.viewScale || 1,
-      scaleY = window.viewScaleY || window.viewScale || 1;
-  element.style.marginLeft = ((window.viewOffsetX || 0) + (element.left || 0) * scaleX) + "px";
-  element.style.marginTop = ((window.viewOffsetY || 0) + (element.top || 0) * scaleY) + "px";
+  var scale = window.viewScale || 1;
+  element.style.marginLeft = ((window.viewOffsetX || 0) + (element.left || 0) * scale) + "px";
+  element.style.marginTop = ((window.viewOffsetY || 0) + (element.top || 0) * scale) + "px";
   element.style.transformOrigin = "0 0";
-  element.style.transform = "scale(" + scaleX + "," + scaleY + ")";
+  element.style.transform = "scale(" + scale + "," + scale + ")";
 }
 
 function resetUnitsize(num) {
@@ -233,7 +230,7 @@ function resetGameScreen() {
   window.viewPixelWidth = size.width;
   window.viewPixelHeight = size.height;
   window.viewScale = 1;
-  window.viewScaleX = DISPLAY_PIXEL_ASPECT;
+  window.viewScaleX = 1;
   window.viewScaleY = 1;
   window.viewOffsetX = window.viewOffsetY = 0;
   window.gamescreen = new getGameScreen();

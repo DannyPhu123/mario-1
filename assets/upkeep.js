@@ -49,14 +49,7 @@ function upkeep() {
 
   // CHEAT: always fire flower — Mario is kept in fire form (power 3)
   // for as long as the cheat is on, even after a hit powers him down.
-  if(window.cheats && window.cheats.fire && window.player && player.alive && !player.dead && !player.dying && !player.shrooming &&
-     (player.power != 3 || (player.height < 16 && !player.crouching))) {
-    player.power = 3;
-    data.playerpower = 3;
-    playerGetsBig(player, true);
-    playerGetsFire(player, true);
-    setThingSprite(player);
-  }
+  enforceAlwaysFireFlower();
 
   for(var i = 0; i < steps; ++i) {
     // Rescue a player who is already past the flagpole (jumped over
@@ -85,8 +78,35 @@ function upkeep() {
     TimeHandler.handleEvents();
   }
 
+  // Re-check fire form after the steps, before rendering: a hit or
+  // a size change landing mid-step must never be drawn, not even
+  // for one frame (Mario briefly shrinking on the 1-2 staircase).
+  enforceAlwaysFireFlower();
+
   // Render once per frame, however many steps ran.
   refillCanvas();
+}
+
+// CHEAT: always fire flower. Fire Mario keeps his full height and
+// fiery sprite for as long as the cheat is on: power, body height,
+// sprite height and the small/fiery classes are all held at fire
+// form. Crouching is a pose, not a shrink, so a crouched Mario
+// (height 11, sprite still 16) is left crouched.
+function enforceAlwaysFireFlower() {
+  if(!(window.cheats && window.cheats.fire && window.player &&
+       player.alive && !player.dead && !player.dying && !player.shrooming))
+    return;
+  var classes = " " + (player.className || "") + " ";
+  if(player.power != 3 || player.spriteheight < 16 ||
+     classes.indexOf(" small ") >= 0 ||
+     classes.indexOf(" fiery ") < 0 ||
+     (player.height < 16 && !player.crouching)) {
+    player.power = 3;
+    data.playerpower = 3;
+    playerGetsBig(player, true);
+    playerGetsFire(player, true);
+    setThingSprite(player);
+  }
 }
 
 // The flag detector's collision box ends at the top of the pole, so
