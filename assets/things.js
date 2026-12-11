@@ -1796,21 +1796,318 @@ function playerRemoveStar(me) {
   AudioPlayer.playTheme();
 }
 
-// Cheat helper (see the CHEAT menu in triggers.js): an invincible
-// Mario who falls into a pit is put back on the last solid ground he
-// stood on (recorded in upkeep.js) instead of dying.
-function cheatRescueFall(me) {
-  var spot = window.cheatSafeSpot;
-  me.xvel = me.yvel = 0;
-  if(spot) {
-    var dx = spot.worldLeft - (me.left + gamescreen.left);
-    if(dx) scrollWindow(dx);
-    setLeft(me, spot.worldLeft - gamescreen.left, true);
-    setBottom(me, spot.bottom, true);
-    spawnMap();
+/*
+ * Safe ground for pit/lava falls.
+ *
+ * The last place Mario stood is only remembered when his whole body,
+ * plus a half-tile margin on both sides, is supported by static
+ * ground. The old version remembered the very edge of a pit (Mario
+ * mostly over empty space), so a rescue/respawn there looked like
+ * standing on air and walking on fell straight back in. A normal
+ * fall death now respawns on that same firm ground near the fall
+ * instead of restarting the level; the invincibility cheat is
+ * rescued there immediately. See killPlayer() and upkeep.js.
+ */
+function isStaticGroundSolid(solid) {
+  if(!solid || !solid.alive || solid.hidden || solid.nocollide) return false;
+  if(solid.libtype != "solids") return false;
+  if(solid.movement || solid.xvel || solid.yvel) return false;
+  switch(solid.title) {
+    case "Platform": case "PlatformGenerator": case "Scale":
+    case "Springboard": case "Vine": case "ScrollBlocker":
+    case "ScrollEnabler": case "Collider": case "FuncCollider":
+    case "FuncSpawner": case "GenerationStarter": case "castleDecider":
+    case "WaterBlock": case "FlagDetector": case "CastleChain":
+    case "CastleAxe": case "CastleBridge": case "WarpWorld":
+    case "Coin": case "Toad": case "Peach":
+      return false;
   }
-  else setTop(me, unitsizet16, true);
-  flicker(me);
+  return true;
+}
+
+// Called from upkeep while Mario is standing. Records a respawn spot
+// only on firm, fully supporting ground (a row of bricks/blocks at
+// the same height counts as one surface).
+function recordSafeGroundSpot(me) {
+  if(!me || !me.alive || me.dead || me.dying || me.piping ||
+     !me.resting || !window.map || map.shifting) return;
+  var support = me.resting;
+  if(!isStaticGroundSolid(support)) return;
+
+  var margin = unitsizet4,
+      needLeft = me.left - margin,
+      needRight = me.right + margin,
+      coverageLeft, coverageRight, supports = [], i, solid;
+
+  if(support.left <= needLeft && support.right >= needRight) {
+    coverageLeft = support.left;
+    coverageRight = support.right;
+    supports = [support];
+  }
+  else {
+    // Merge every static surface at this height into intervals and
+    // keep the one that fully covers Mario plus both margins.
+    var intervals = [];
+    for(i = 0; i < solids.length; ++i) {
+      solid = solids[i];
+      if(isStaticGroundSolid(solid) && Math.abs(solid.top - me.bottom) <= unitsize)
+        intervals.push(solid);
+    }
+    intervals.sort(function(a, b) { return a.left - b.left; });
+    var group = null;
+    for(i = 0; i < intervals.length; ++i) {
+      solid = intervals[i];
+      if(!group || solid.left > group.right + 1) {
+        if(group && group.left <= needLeft && group.right >= needRight) break;
+        group = { left: solid.left, right: solid.right, solids: [solid] };
+      }
+      else {
+        group.right = Math.max(group.right, solid.right);
+        group.solids.push(solid);
+      }
+    }
+    if(!group || group.left > needLeft || group.right < needRight) return;
+    coverageLeft = group.left;
+    coverageRight = group.right;
+    for(i = 0; i < group.solids.length; ++i) {
+      solid = group.solids[i];
+      if(solid.right > needLeft && solid.left < needRight) supports.push(solid);
+    }
+    if(!supports.length) return;
+  }
+
+  if(coverageRight - coverageLeft < me.width * unitsize + margin * 2) return;
+
+  var worldLeft = me.left + gamescreen.left,
+      existing = window.safeGroundSpot;
+  if(existing && existing.map === map && existing.area === area &&
+     existing.bottom === me.bottom && existing.support === support &&
+     Math.abs(existing.worldLeft - worldLeft) < unitsizet2) return;
+
+  var supportData = [];
+  for(i = 0; i < supports.length; ++i) {
+    solid = supports[i];
+    supportData.push({
+      thing: solid,
+      left: solid.left + gamescreen.left,
+      right: solid.right + gamescreen.left,
+      top: solid.top,
+      bottom: solid.bottom
+    });
+  }
+  window.safeGroundSpot = window.cheatSafeSpot = {
+    map: map,
+    area: area,
+    worldLeft: worldLeft,
+    bottom: me.bottom,
+    supportLeft: coverageLeft + gamescreen.left,
+    supportRight: coverageRight + gamescreen.left,
+    support: support,
+    supports: supportData
+  };
+}
+
+function safeGroundSpotIsValid(spot) {
+  if(!spot || spot.map !== window.map || spot.area !== window.area ||
+     !spot.supports || !spot.supports.length) return false;
+  for(var i = 0; i < spot.supports.length; ++i)
+    if(!spot.supports[i].thing || !spot.supports[i].thing.alive) return false;
+  return true;
+}
+
+// The remembered support must not be culled behind the camera, or
+// Mario would respawn over the empty space where it used to be.
+function isSafeGroundSupport(solid) {
+  var spot = window.safeGroundSpot;
+  if(!spot || !spot.supports) return false;
+  for(var i = 0; i < spot.supports.length; ++i)
+    if(spot.supports[i].thing === solid) return true;
+  return false;
+}
+function isSafeGroundScenery(thing) {
+  var spot = window.safeGroundSpot;
+  if(!spot) return false;
+  return thing.left + gamescreen.left < spot.supportRight &&
+         thing.right + gamescreen.left > spot.supportLeft &&
+         thing.bottom >= spot.bottom - unitsizet8 &&
+         thing.top < spot.bottom + unitsizet32;
+}
+
+// Fallback when no spot was recorded (Mario fell before ever standing
+// firmly): the nearest firm surface before the fall, from the solids
+// still in the world or the area's not-yet-culled layout.
+function findSafeGroundSpotBeforeFall(fallWorldLeft, fallWorldRight) {
+  var margin = unitsizet4,
+      playerWidth = 8 * unitsize,
+      intervals = [], i, solid, prething, object;
+
+  function addInterval(thing, left, right, top, bottom) {
+    if(top <= 0 || top >= gamescreen.deathheight) return;
+    if(right > fallWorldRight + margin) return;
+    if(right < fallWorldLeft - gameViewWidth() * 2) return;
+    intervals.push({ thing: thing, left: left, right: right, top: top, bottom: bottom });
+  }
+  for(i = 0; i < solids.length; ++i) {
+    solid = solids[i];
+    if(isStaticGroundSolid(solid))
+      addInterval(solid, solid.left + gamescreen.left, solid.right + gamescreen.left,
+                  solid.top, solid.bottom);
+  }
+  if(window.area && area.presolids) {
+    for(i = 0; i < area.presolids.length; ++i) {
+      prething = area.presolids[i];
+      object = prething.object;
+      if(object && isStaticGroundSolid(object))
+        addInterval(object, prething.xloc * unitsize,
+                    (prething.xloc + object.width) * unitsize,
+                    prething.yloc * unitsize,
+                    (prething.yloc + object.height) * unitsize);
+    }
+  }
+
+  intervals.sort(function(a, b) {
+    return (a.top - b.top) || (a.left - b.left);
+  });
+  var best = null, bestPenalty = Infinity, group = null;
+  function consider(group) {
+    if(!group || group.right - group.left < playerWidth + margin * 2) return;
+    var penalty = (fallWorldLeft - group.right) +
+                  Math.abs(group.top - map.floor * unitsize) * .25;
+    if(penalty < bestPenalty) { bestPenalty = penalty; best = group; }
+  }
+  for(i = 0; i < intervals.length; ++i) {
+    var interval = intervals[i];
+    if(!group || Math.abs(interval.top - group.top) > unitsize ||
+       interval.left > group.right + 1) {
+      consider(group);
+      group = { top: interval.top, left: interval.left, right: interval.right,
+                intervals: [interval] };
+    }
+    else {
+      group.right = Math.max(group.right, interval.right);
+      group.intervals.push(interval);
+    }
+  }
+  consider(group);
+  if(!best) return null;
+
+  var targetLeft = Math.min(best.right - margin - playerWidth,
+                            Math.max(best.left + margin,
+                                     fallWorldLeft - playerWidth - margin)),
+      supports = [], seen = [];
+  for(i = 0; i < best.intervals.length; ++i) {
+    var item = best.intervals[i];
+    if(item.right > targetLeft - margin && item.left < targetLeft + playerWidth + margin &&
+       seen.indexOf(item.thing) < 0) {
+      seen.push(item.thing);
+      supports.push(item);
+    }
+  }
+  if(!supports.length) return null;
+  return {
+    map: map,
+    area: area,
+    worldLeft: targetLeft,
+    bottom: best.top,
+    supportLeft: best.left,
+    supportRight: best.right,
+    support: supports[0].thing,
+    supports: supports
+  };
+}
+
+// Put Mario (the current one, or a fresh small one after a fall
+// death) on a validated safe spot, camera included, standing still.
+function placePlayerOnSafeGround(spot, createNewPlayer) {
+  if(!safeGroundSpotIsValid(spot)) return false;
+
+  var margin = unitsizet4,
+      playerWidth = 8 * unitsize,
+      minLeft = spot.supportLeft + margin,
+      maxLeft = spot.supportRight - playerWidth - margin,
+      targetWorldLeft = spot.worldLeft;
+  if(minLeft <= maxLeft)
+    targetWorldLeft = Math.max(minLeft, Math.min(maxLeft, targetWorldLeft));
+  else
+    targetWorldLeft = (spot.supportLeft + spot.supportRight - playerWidth) / 2;
+
+  var desiredScreenLeft = Math.min(unitsizet32, gameViewWidth() / 3),
+      desiredCameraLeft = Math.max(0, targetWorldLeft - desiredScreenLeft),
+      dx = desiredCameraLeft - gamescreen.left, i, data, thing;
+  if(dx) scrollWindow(dx);
+
+  // Restore any support that was culled behind the camera.
+  for(i = 0; i < spot.supports.length; ++i) {
+    data = spot.supports[i];
+    thing = data.thing;
+    if(solids.indexOf(thing) < 0) {
+      setLeft(thing, data.left - gamescreen.left);
+      setTop(thing, data.top);
+      thing.right = data.right - gamescreen.left;
+      thing.bottom = data.bottom;
+      solids.push(thing);
+      setThingSprite(thing);
+    }
+  }
+  spawnMap();
+  QuadsKeeper.updateQuadrants();
+
+  var screenLeft = targetWorldLeft - gamescreen.left;
+  if(createNewPlayer) {
+    clearOldPlayer();
+    placePlayer(screenLeft, spot.bottom - 8 * unitsize);
+  }
+  else {
+    setLeft(player, screenLeft);
+    setBottom(player, spot.bottom);
+  }
+
+  player.xvel = player.yvel = 0;
+  player.keys = new Keys();
+  player.jumping = player.crouching = player.piping = false;
+  player.dead = player.dying = false;
+  player.alive = true;
+  player.nocollide = player.nomove = false;
+  player.resting = spot.support;
+  nokeys = notime = false;
+  removeClasses(player, "jumping running skidding crouching");
+  player.hidden = player.flickering = false;
+  flicker(player, 14, 3);
+  if(window.refillCanvas) refillCanvas();
+  return true;
+}
+
+// Cheat helper (see the CHEAT menu in triggers.js): an invincible
+// Mario who falls into a pit/lava is put back on firm ground before
+// it instead of dying.
+function cheatRescueFall(me) {
+  if(placePlayerOnSafeGround(window.safeGroundSpot, false)) return;
+  var spot = findSafeGroundSpotBeforeFall(me.left + gamescreen.left,
+                                          me.right + gamescreen.left);
+  if(placePlayerOnSafeGround(spot, false)) return;
+  setMap();
+}
+
+// After a normal pit/lava death in a 1-player game: respawn on firm
+// ground near the fall, keeping score, coins and time, instead of
+// restarting the level. (2-player games still pass the turn, random
+// maps and the editor keep their own respawn rules.)
+function respawnAfterFallDeath() {
+  var pending = window.pendingFallRespawn;
+  window.pendingFallRespawn = null;
+  if(!pending || pending.map !== window.map || pending.area !== window.area) return;
+  data.playerpower = 1;
+  if(placePlayerOnSafeGround(pending.spot, true) ||
+     placePlayerOnSafeGround(
+       findSafeGroundSpotBeforeFall(pending.fallWorldLeft, pending.fallWorldRight),
+       true)) {
+    updateDataElement(data.lives);
+    updateDataElement(data.score);
+    updateDataElement(data.coins);
+    AudioPlayer.playTheme();
+    return;
+  }
+  setMap();
 }
 
 // Big means it must happen: 2 means no animation
@@ -1873,20 +2170,41 @@ function killPlayer(me, big) {
     }
   }
 
+  // A pit/lava fall in a 1-player game respawns on firm ground near
+  // the fall (respawnAfterFallDeath), not at the start of the level.
+  var fallRespawn = big == 2 && !map.random && !window.editing &&
+                    !window.twoPlayerMode;
+  if(fallRespawn) {
+    window.pendingFallRespawn = {
+      map: map,
+      area: area,
+      spot: window.safeGroundSpot,
+      fallWorldLeft: me.left + gamescreen.left,
+      fallWorldRight: me.right + gamescreen.left
+    };
+  }
+
   // Clear and reset
   AudioPlayer.pause();
   if(!window.editing) AudioPlayer.play("Player Dies");
   me.nocollide = me.nomove = nokeys = 1;
   // CHEAT menu: infinite lives never spends a life.
   if(!(window.cheats && window.cheats.lives)) --data.lives.amount;
-  if(!map.random) data.score.amount = data.scoreold;
-  
+  // Near-fall respawn keeps the score earned in the level; other
+  // deaths still reset it to the start-of-level score.
+  if(!map.random && !fallRespawn) data.score.amount = data.scoreold;
+  if(fallRespawn && data.lives.amount <= 0)
+    window.pendingFallRespawn = null;
+
   // If it's in editor, (almost) immediately set map
   if(window.editing) {
     setTimeout(function() {
       editorSubmitGameFuncPlay();
       editor.playing = editor.playediting = true;
     }, 35 * timer);
+  }
+  else if(fallRespawn && data.lives.amount > 0) {
+    window.reset = setTimeout(respawnAfterFallDeath, timer * 70);
   }
   // If the map is normal, or failing that a game over is reached, timeout a reset
   else if(!map.random || data.lives.amount <= 0) {

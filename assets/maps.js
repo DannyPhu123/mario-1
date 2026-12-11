@@ -194,9 +194,17 @@ function shiftToLocation(loc) {
   if(map.random && typeof(loc) != "number") {
     return setMapRandom(loc);
   }
-  if(typeof(loc) == "number") 
-    loc = map.locs[loc]; 
-  
+  if(typeof(loc) == "number")
+    loc = map.locs[loc];
+
+  // A safe-ground spot belongs to the area it was recorded in; never
+  // carry it (or a pending near-fall respawn) into another area.
+  if(window.pendingFallRespawn) {
+    window.pendingFallRespawn = null;
+    if(window.reset) clearTimeout(window.reset);
+  }
+  window.safeGroundSpot = window.cheatSafeSpot = null;
+
   // Reset everything game-related
   pause();
   resetGameState();

@@ -122,7 +122,8 @@ function maintainScenery() {
   var delx = QuadsKeeper.getDelX(), thing, i;
   for(i = scenery.length - 1; i >= 0; --i) {
     thing = scenery[i];
-    if(thing.libtype == "scenery" && thing.right < delx)
+    if(thing.libtype == "scenery" && thing.right < delx &&
+       !(window.isSafeGroundScenery && isSafeGroundScenery(thing)))
       deleteThing(thing, scenery, i);
   }
 }
@@ -174,7 +175,8 @@ function maintainSolids(update) {
     if(solid.alive) {
       if(solid.movement) solid.movement(solid);
     }
-    if(!solid.alive || solid.right < delx) {
+    if(!solid.alive || (solid.right < delx &&
+       !(window.isSafeGroundSupport && isSafeGroundSupport(solid)))) {
       deleteThing(solid, solids, i);
       --i; // splicing shifts the next solid into this slot
     }
@@ -258,11 +260,10 @@ function maintainPlayer(update) {
   if(!player.alive) return;
   if(checkFlagCrossing()) return;
 
-  // CHEAT support: remember the last spot Mario stood on solid
-  // ground (in world coordinates), so the invincibility cheat can
-  // rescue him from a pit instead of killing him (things.js).
-  if(player.resting && !player.piping && !player.dying && !map.shifting)
-    window.cheatSafeSpot = { worldLeft: player.left + gamescreen.left, bottom: player.bottom };
+  // Remember the last firm ground Mario stood on (whole body plus a
+  // margin supported), so a pit/lava fall can respawn him there near
+  // the fall instead of at the level start (things.js).
+  if(window.recordSafeGroundSpot) recordSafeGroundSpot(player);
 
   // Player is falling
   if(player.yvel > 0) {
@@ -294,8 +295,10 @@ function maintainPlayer(update) {
         // Otherwise just shift to the location
         return shiftToLocation(map.exitloc);
       }
-      // Otherwise, since Player is below the gamescreen, kill him dead
-      clearPlayerStats();
+      // Otherwise, since Player is below the gamescreen, kill him
+      // dead — unless the invincibility cheat rescues him, in which
+      // case he keeps his power.
+      if(!(window.cheats && window.cheats.invincible)) clearPlayerStats();
       killPlayer(player, 2);
     }
   }

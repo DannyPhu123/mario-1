@@ -252,13 +252,17 @@ function expandObtainedSprite(sprite, thing, width, height, norefill) {
   // With the rows set, repeat them by unitsize to create the final, parsed product
   var parsed = new Uint8ClampedArray(sprite.length * scale),
       rowsize = width * unitsizet4,
-      heightscale = height * scale,
+      // Sprite dimensions are in half-tiles: the raw art has
+      // height * 2 rows, and each row is repeated `scale` times.
+      // (Using height * scale here left the bottom half of every
+      // sprite blank at unitsize 2, e.g. a landscape phone.)
+      rawrows = height * 2,
       readloc = 0,
       writeloc = 0,
       si, sj;
-  
+
   // For each row:
-  for(si = 0; si < heightscale; ++si) {
+  for(si = 0; si < rawrows; ++si) {
     // Add it to parsed x scale
     for(sj = 0; sj < scale; ++sj) {
       memcpyU8(sprite, parsed, readloc, writeloc, rowsize/*, thing*/);

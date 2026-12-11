@@ -110,15 +110,23 @@ function resetMeasurements() {
 // ~30-45 tiles across on a desktop and left the floor pattern
 // filling the whole lower half of the screen (the floor surface sits
 // 104 units down, so a 120-unit view leaves exactly two tiles of
-// ground below it, like the original game). The canvas is then
-// scaled uniformly to fit the window and centered (layoutGameView),
-// so sprites are never stretched. The host page gives portrait
-// phones a 620px-wide virtual window; that view is already
+// ground below it, like the original game). The host page gives
+// portrait phones a 620px-wide virtual window; that view is already
 // ~19x15 tiles, so it is kept as-is with the touch controls below.
+//
+// The sprite art comes from the NES framebuffer, whose pixels were
+// displayed 5:4 (wider than tall) on a 4:3 television. Drawing those
+// pixels square made Mario tall and skinny, coins tall ovals and the
+// ground pattern's cells narrow. layoutGameView therefore applies
+// exactly that one original pixel aspect, then fits the resulting
+// display rectangle into the window with a single scale at every
+// window size: no additional horizontal or vertical stretch, ever.
 //
 // Unitsize must stay EVEN: the sprite painter expands sprites
 // pixel-by-pixel by scale = unitsize / 2, and a fractional scale
 // shears every sprite into stripes.
+window.DISPLAY_PIXEL_ASPECT = 5 / 4;
+
 function computeUnitsize() {
   var w = window.innerWidth || 0,
       h = window.innerHeight || 0;
@@ -132,55 +140,57 @@ function computeUnitsize() {
 
 // Logical pixel size of the play view, decided once at startup (the
 // sprite library is parsed at the startup unitsize, so the logical
-// view never changes afterwards; resizing only rescales the canvas
-// uniformly, see layoutGameView).
+// view never changes afterwards; resizing only rescales the canvas,
+// see layoutGameView). Narrow windows always get the same 4:3 logical
+// view, even when the window itself is short: layoutGameView scales
+// it down to fit instead of cropping the floor off the bottom.
 function computeGameViewSize() {
-  var w = window.innerWidth || 0,
-      h = window.innerHeight || 0;
-  if(w <= 700) {
-    var cap = Math.round(w * 3 / 4);
-    return { width: w, height: (cap >= 400 && h > cap) ? cap : h };
-  }
+  var w = window.innerWidth || 620;
+  if(w <= 700)
+    return { width: w, height: Math.round(w * 3 / 4) };
   return { width: 160 * unitsize, height: 120 * unitsize };
 }
 function gameViewWidth() {
-  return window.viewPixelWidth || window.innerWidth || 0;
+  return window.viewPixelWidth || window.innerWidth || 620;
 }
 function gameViewHeight() {
   if(window.viewPixelHeight) return window.viewPixelHeight;
-  var w = window.innerWidth || 0,
-      h = window.innerHeight || 0,
-      cap = Math.round(w * 3 / 4);
-  return (cap >= 400 && h > cap) ? cap : h;
+  var w = window.innerWidth || 620;
+  if(w <= 700) return Math.round(w * 3 / 4);
+  return 120 * (window.unitsize || 4);
 }
 
-// Fit the logical view into the current window with one uniform
-// scale (never stretched), centered, and move the HUD and any
-// floating texts with it. On a tall portrait phone the view stays
-// at the top and the strip below stays black for touch controls.
+// Fit the logical view into the current window: first the original
+// 5:4 pixel aspect, then one fit scale for both axes, centered, and
+// move the HUD and any floating texts with it. On a tall portrait
+// phone the view stays at the top and the strip below stays black
+// for touch controls.
 function layoutGameView() {
   if(!window.viewPixelWidth || !window.viewPixelHeight) return;
-  var scale = Math.min(window.innerWidth / viewPixelWidth,
+  var displayWidth = viewPixelWidth * DISPLAY_PIXEL_ASPECT,
+      scale = Math.min(window.innerWidth / displayWidth,
                        window.innerHeight / viewPixelHeight);
   if(scale > 2) scale = 2;
   if(!(scale > 0)) scale = 1;
   window.viewScale = scale;
-  window.viewOffsetX = Math.max(0, (window.innerWidth - viewPixelWidth * scale) / 2);
+  window.viewScaleX = scale * DISPLAY_PIXEL_ASPECT;
+  window.viewScaleY = scale;
+  window.viewOffsetX = Math.max(0, (window.innerWidth - displayWidth * scale) / 2);
   window.viewOffsetY = Math.max(0, (window.innerHeight - viewPixelHeight * scale) / 2);
   if(window.innerHeight > viewPixelHeight * scale * 1.8)
     window.viewOffsetY = 0;
   if(window.canvas) {
     canvas.style.left = viewOffsetX + "px";
     canvas.style.top = viewOffsetY + "px";
-    canvas.style.width = (viewPixelWidth * scale) + "px";
-    canvas.style.height = (viewPixelHeight * scale) + "px";
+    canvas.style.width = (viewPixelWidth * viewScaleX) + "px";
+    canvas.style.height = (viewPixelHeight * viewScaleY) + "px";
   }
   if(window.data && data.display) {
     data.display.style.left = viewOffsetX + "px";
     data.display.style.top = viewOffsetY + "px";
     data.display.style.width = viewPixelWidth + "px";
     data.display.style.transformOrigin = "0 0";
-    data.display.style.transform = "scale(" + scale + ")";
+    data.display.style.transform = "scale(" + viewScaleX + "," + viewScaleY + ")";
   }
   if(window.texts)
     for(var i = 0; i < texts.length; ++i)
@@ -191,11 +201,12 @@ function layoutGameView() {
 // .left/.top; its on-screen position follows the view layout.
 function positionTextElement(element) {
   if(!element || !element.style) return;
-  var scale = window.viewScale || 1;
-  element.style.marginLeft = ((window.viewOffsetX || 0) + (element.left || 0) * scale) + "px";
-  element.style.marginTop = ((window.viewOffsetY || 0) + (element.top || 0) * scale) + "px";
+  var scaleX = window.viewScaleX || window.viewScale || 1,
+      scaleY = window.viewScaleY || window.viewScale || 1;
+  element.style.marginLeft = ((window.viewOffsetX || 0) + (element.left || 0) * scaleX) + "px";
+  element.style.marginTop = ((window.viewOffsetY || 0) + (element.top || 0) * scaleY) + "px";
   element.style.transformOrigin = "0 0";
-  element.style.transform = "scale(" + scale + ")";
+  element.style.transform = "scale(" + scaleX + "," + scaleY + ")";
 }
 
 function resetUnitsize(num) {
@@ -222,6 +233,8 @@ function resetGameScreen() {
   window.viewPixelWidth = size.width;
   window.viewPixelHeight = size.height;
   window.viewScale = 1;
+  window.viewScaleX = DISPLAY_PIXEL_ASPECT;
+  window.viewScaleY = 1;
   window.viewOffsetX = window.viewOffsetY = 0;
   window.gamescreen = new getGameScreen();
   layoutGameView();
