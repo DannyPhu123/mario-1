@@ -427,9 +427,19 @@ function maintainPlayer(update) {
   if(player.under) player.jumpcount = 0;
   
   // Scrolloffset is how far over the middle player's right is
-  // It's multiplied by 0 or 1 for map.canscroll
+  // It's multiplied by 0 or 1 for map.canscroll.
+  // The camera only ever follows Mario moving right, like the
+  // original game: it never scrolls back, and it stops the moment
+  // left is pressed — running right and then tapping left must not
+  // keep the frame sliding (Mario skids/moves left on screen while
+  // the world stays put). Position alone used to drive the scroll,
+  // so a Mario pinned at the middle kept the frame moving even
+  // while left was held.
   window.scrolloffset = (map.canscroll/* || (map.random && !map.noscroll)*/) * (player.right - gamescreen.middlex);
-  if(scrolloffset > 0 && !map.shifting) {
+  if(scrolloffset > 0 && !map.shifting &&
+     (player.xvel > 0 ||
+      (player.resting && player.resting.xvel > 0)) &&
+     player.keys.run >= 0 && !player.keys.left_down) {
     scrollWindow(lastscroll = round(min(player.scrollspeed, scrolloffset)));
   }
   else lastscroll = 0;

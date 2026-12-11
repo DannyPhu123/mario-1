@@ -150,15 +150,16 @@ function Controls(pipes, gamepadPipes) {
     }
   };
   var keyup = this.keyup = {
-    // Left
+    // Left (releasing it while right is still held resumes right
+    // at once, instead of Mario braking to a stop first)
     left: function(keys) {
-      keys.run = 0;
       keys.left_down = false;
+      keys.run = keys.right_down ? 1 : 0;
     },
-    // Right
+    // Right (same, mirrored)
     right: function(keys) {
-      keys.run = 0;
       keys.right_down = false;
+      keys.run = keys.left_down ? -1 : 0;
     },
     // Up
     up: function(keys) {

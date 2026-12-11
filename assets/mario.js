@@ -243,6 +243,7 @@ function resetGameScreen() {
   window.viewScaleX = 1;
   window.viewScaleY = 1;
   window.viewOffsetX = window.viewOffsetY = 0;
+  window.cameraMaxLeft = 0;
   window.gamescreen = new getGameScreen();
   layoutGameView();
 }
@@ -387,11 +388,21 @@ function scrollWindow(x, y, allowBack) {
   x = x || 0; y = y || 0;
   // The camera never scrolls back to the left during play, like
   // the original game. Only an explicit teleport (a respawn onto
-  // safe ground, entering an area, the editor) may move it back.
+  // safe ground, entering an area, the editor) may move it back;
+  // a teleport also resets the furthest point reached, which
+  // ordinary scrolling may never go behind again.
   if(x < 0 && !allowBack && !window.playediting) x = 0;
+  if(!allowBack && !window.playediting &&
+     window.cameraMaxLeft != null &&
+     gamescreen.left + x < window.cameraMaxLeft)
+    x = window.cameraMaxLeft - gamescreen.left;
   var xinv = -x, yinv = -y;
-  
+
   gamescreen.left += x; gamescreen.right += x;
+  if(allowBack || window.playediting ||
+     window.cameraMaxLeft == null ||
+     gamescreen.left > window.cameraMaxLeft)
+    window.cameraMaxLeft = gamescreen.left;
   gamescreen.top += y; gamescreen.bottom += y;
   
   shiftAll(characters, xinv, yinv);

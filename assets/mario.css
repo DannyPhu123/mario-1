@@ -526,10 +526,10 @@ body.touch #touch-controls { display: block; }
   height: 17px;
   margin-right: 6px;
   vertical-align: -2px;
-  border: 2px solid #000;
+  border: 1px solid #9a5a00;
   border-radius: 50%;
   background: radial-gradient(ellipse at center, #ffe98a 0 34%, #f8c800 38% 72%, #c88a00 100%);
-  box-shadow: inset 0 0 0 2px rgba(200, 120, 0, 0.65);
+  box-shadow: inset 0 0 0 1px rgba(200, 120, 0, 0.65);
 }
 
 /* Start menu (1/2 player choice), shown over the start of World 1-1
