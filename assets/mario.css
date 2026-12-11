@@ -32,6 +32,10 @@ canvas {
 .display {
   position: fixed;
   font-size: 21px;
+  /* The Press Start glyphs rise above their line box, so the top
+     of SCORE/WORLD/TIME was clipped by the screen edge. */
+  padding-top: 10px;
+  line-height: 1.45;
 }
 .indisplay {
   margin: 7px 14px 0 14px;
@@ -484,7 +488,9 @@ body.touch #touch-controls { display: block; }
 }
 
 /* Start menu (1/2 player choice), shown over the start of World 1-1
- * whenever a new game begins. Built by triggers.js. */
+ * whenever a new game begins. Built by triggers.js. The menu,
+ * pause, CHEAT and turn-splash panels are fully opaque: scenery
+ * (e.g. a black cloud) showing through made their text unreadable. */
 #start-menu {
   display: none;
   position: fixed;
@@ -494,7 +500,7 @@ body.touch #touch-controls { display: block; }
   z-index: 95;
   min-width: 270px;
   padding: 20px 24px 16px;
-  background: rgba(0, 0, 0, 0.78);
+  background: #05070d;
   border: 3px solid rgba(255, 255, 255, 0.9);
   border-radius: 12px;
   font-family: 'Press Start', monospace;
@@ -538,7 +544,7 @@ body.touch #touch-controls { display: block; }
   z-index: 96;
   min-width: 240px;
   padding: 20px 24px 16px;
-  background: rgba(0, 0, 0, 0.82);
+  background: #05070d;
   border: 3px solid rgba(255, 255, 255, 0.9);
   border-radius: 12px;
   font-family: 'Press Start', monospace;
@@ -579,7 +585,7 @@ body.touch #touch-controls { display: block; }
   max-height: 92vh;
   overflow-y: auto;
   padding: 18px 20px 14px;
-  background: rgba(0, 0, 0, 0.88);
+  background: #05070d;
   border: 3px solid rgba(255, 255, 255, 0.9);
   border-radius: 12px;
   font-family: 'Press Start', monospace;
@@ -666,7 +672,7 @@ body.touch #touch-controls { display: block; }
   transform: translate(-50%, -50%);
   z-index: 95;
   padding: 16px 22px;
-  background: rgba(0, 0, 0, 0.78);
+  background: #05070d;
   border: 3px solid rgba(255, 255, 255, 0.9);
   border-radius: 12px;
   font-family: 'Press Start', monospace;

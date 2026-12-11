@@ -239,10 +239,35 @@ function maintainCharacters(update) {
     } else character.yvel = 0;
     
     // Position updating and collision detection
+    var prevLeft = character.left, prevRight = character.right;
     updatePosition(character);
     QuadsKeeper.determineThingQuadrants(character);
     character.under = character.undermid = false;
     determineThingCollisions(character);
+
+    // The brick castle walls of 8-3 are background scenery (Mario
+    // and enemies walk in front of them, so they cannot be solid),
+    // but a fireball or Bullet Bill must not sail through a wall
+    // face and hit whatever is on the other side, or be drawn
+    // overlapping the bricks. A projectile crossing a wall's left
+    // or right face within the wall's height stops there; one
+    // already in front of the wall keeps flying until that face.
+    if(character.alive && !character.dead &&
+       (character.title == "FireBall" || character.title == "BulletBill") &&
+       window.scenery) {
+      for(var wi = 0; wi < scenery.length; ++wi) {
+        var wall = scenery[wi];
+        if(wall.title != "CastleWall" || !wall.alive) continue;
+        if(character.bottom <= wall.top || character.top >= wall.bottom)
+          continue;
+        if((prevRight <= wall.left && character.right > wall.left) ||
+           (prevLeft >= wall.right && character.left < wall.right)) {
+          if(character.title == "FireBall") character.death(character);
+          else killNormal(character);
+          break;
+        }
+      }
+    }
     
     // Resting tests
     if(character.resting) {

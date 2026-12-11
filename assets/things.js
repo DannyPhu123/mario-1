@@ -2077,6 +2077,18 @@ function placePlayerOnSafeGround(spot, createNewPlayer) {
     setBottom(player, spot.bottom);
   }
 
+  // Stand at full height for his power with his feet exactly on
+  // the safe surface: a Mario who fell while crouching (11-unit
+  // box, 16-unit sprite) respawned with his legs/waist sunk into
+  // the ground at the pit's edge.
+  var standHeight = player.power > 1 ? 16 : 8;
+  if(player.height != standHeight || player.spriteheight != standHeight) {
+    player.height = player.spriteheight = standHeight;
+    updateSize(player);
+    setThingSprite(player);
+  }
+  setBottom(player, spot.bottom);
+
   player.xvel = player.yvel = 0;
   player.keys = new Keys();
   player.jumping = player.crouching = player.piping = false;
@@ -2100,7 +2112,12 @@ function cheatRescueFall(me) {
   var spot = findSafeGroundSpotBeforeFall(me.left + gamescreen.left,
                                           me.right + gamescreen.left);
   if(placePlayerOnSafeGround(spot, false)) return;
+  // Even the level-restart fallback keeps the time left: a pit
+  // fall never resets TIME to 999.
+  var timeLeft = data.time.amount;
   setMap();
+  data.time.amount = timeLeft;
+  updateDataElement(data.time);
 }
 
 // After a normal pit/lava death in a 1-player game: respawn on firm
@@ -2119,10 +2136,16 @@ function respawnAfterFallDeath() {
     updateDataElement(data.lives);
     updateDataElement(data.score);
     updateDataElement(data.coins);
+    updateDataElement(data.time);
     AudioPlayer.playTheme();
     return;
   }
+  // No safe ground could be found and the level restarts — but
+  // the time left at the fall is kept, never reset to 999.
+  var timeLeft = pending.time != null ? pending.time : data.time.amount;
   setMap();
+  data.time.amount = timeLeft;
+  updateDataElement(data.time);
 }
 
 // Big means it must happen: 2 means no animation
@@ -2198,6 +2221,8 @@ function killPlayer(me, big) {
       map: map,
       area: area,
       spot: window.safeGroundSpot,
+      // The clock keeps its remaining time across the respawn.
+      time: data.time.amount,
       fallWorldLeft: me.left + gamescreen.left,
       fallWorldRight: me.right + gamescreen.left
     };

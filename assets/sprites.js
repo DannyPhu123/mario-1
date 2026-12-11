@@ -442,6 +442,15 @@ function drawThingOnCanvas(context, me) {
   // A coin's round 7-unit sprite is centered on its 5-unit
   // collision box.
   if(me.group == "coin") leftc -= unitsize;
+  // A character whose sprite is taller than its collision box
+  // (crouching big Mario: 16-unit sprite, 11-unit box) is drawn
+  // with the sprite's feet on the box's bottom — the ground it
+  // stands on — instead of hanging below it into the floor.
+  // The same alignment keeps every enemy/Mario sprite standing
+  // exactly on its resting surface after a respawn.
+  if(me.character && !me.repeat && me.num_sprites == 1 &&
+     me.spriteheight > me.height)
+    topc = me.bottom - me.spriteheight * unitsize;
   // Skip anything fully off-screen. Things behind the player used to
   // still be "drawn" every frame (invisible drawImage calls), which
   // cost more and more the further into a level you got.
@@ -474,6 +483,35 @@ function drawThingOnCanvasMultiple(context, canvases, canvas, me, leftc, topc) {
       spriteheightpixels = me.spriteheightpixels,
       sdiff, canvasref;
   
+  // A cannon's 16-unit top art is head (top half) + skull base
+  // (bottom half), with the plain middle as the neck. Drawing it
+  // as one block sank the base below the floor on 1-tile cannon
+  // pieces (only the head showed, cut off at the ground) and put
+  // the skull mid-body on 3-tile cannons. Draw head, neck and
+  // base in order, base flush with the cannon's bottom.
+  if(me.title == "Cannon" && canvases.top) {
+    var cannonTop = canvases.top.canvas,
+        half = spriteheightpixels / 2;
+    if(heightreal <= half) {
+      // Base piece of a stacked cannon: the bottom of the art.
+      context.drawImage(cannonTop,
+        0, spriteheightpixels - heightreal,
+        spritewidthpixels, heightreal,
+        leftreal, topreal, spritewidthpixels, heightreal);
+    } else {
+      context.drawImage(cannonTop,
+        0, 0, spritewidthpixels, half,
+        leftreal, topreal, spritewidthpixels, half);
+      if(heightreal > spriteheightpixels)
+        drawPatternOnCanvas(context, canvas, leftreal, topreal + half,
+          spritewidthpixels, heightreal - spriteheightpixels);
+      context.drawImage(cannonTop,
+        0, half, spritewidthpixels, half,
+        leftreal, bottomreal - half, spritewidthpixels, half);
+    }
+    return;
+  }
+
   // Vertical sprites may have 'top', 'bottom', 'middle'
   if(me.sprite_type[0] == 'v') {
     // If there's a bottom, draw that and push up bottomreal
