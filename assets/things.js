@@ -220,16 +220,68 @@ function FireBall(me, moveleft) {
   setCharacter(me, "fireball");
   TimeHandler.addSpriteCycle(me, ["one", "two", "three", "four"], 4);
 }
+// Solids a fireball must burst against instead of passing through:
+// pipes and other wall-like blocks. Floors, clouds, platforms and
+// other surfaces a fireball bounces along (or thin/moving scenery)
+// are not in this list, and neither are hidden or no-collide solids.
+function isBlockingSolidForFireball(solid) {
+  if(!solid || !solid.alive || solid.hidden || solid.nocollide)
+    return false;
+  switch(solid.title) {
+    case "Pipe": case "PipeSide": case "PipeVertical":
+    case "Brick": case "Block": case "Stone": case "GenericStone":
+    case "Cannon": case "CastleBlock": case "CastleBridge":
+    case "Coral": case "BridgeBase": case "TreeTop": case "ShroomTop":
+      // The invisible resting stone under a dropping-in Mario is
+      // not a wall.
+      return solid.name != "Stone hidden";
+  }
+  return false;
+}
+
+// Did this fireball just run into a blocking solid? Either its
+// centre is already inside the solid (fired point-blank into a
+// pipe, or slipped in along a face the normal side-bump test
+// misses, e.g. low against a pipe where characterNotBumping()
+// lets it through), or it crossed the solid's left/right face
+// this step with its centre within the solid's height. A ball
+// landing on top of the solid has its centre above the top edge,
+// so bouncing along pipe tops and brick rows still works.
+function fireballHitsSolid(ball, solid, prevLeft, prevRight) {
+  if(!isBlockingSolidForFireball(solid)) return false;
+  var midX = (ball.left + ball.right) / 2,
+      midY = (ball.top + ball.bottom) / 2;
+  if(midY <= solid.top || midY >= solid.bottom) return false;
+  if(midX > solid.left && midX < solid.right) return true;
+  if(prevRight <= solid.left && ball.right > solid.left) return true;
+  if(prevLeft >= solid.right && ball.left < solid.right) return true;
+  return false;
+}
+
 function fireEnemy(enemy, me) {
   // Only a real, living enemy can be shot and scored. A flipped
   // corpse stays in the character list while it falls (alive=true,
   // dead=true), and Auto Fire used to hit it again and again,
   // scoring every time and resetting its removal timer.
-  if(!me.alive || me.emerging || !enemy.alive || enemy.dead ||
-     enemy.height <= unitsize) return;
+  if(!me.alive || me.emerging || !enemy.alive || enemy.dead) return;
   if(window.paused || window.menuOpen ||
      (window.cheatPanelOpen && cheatPanelOpen()) ||
      (window.pausePanelOpen && pausePanelOpen())) return;
+  // A pipe, block or other solid stops the fireball dead, whatever
+  // its height: it must never sail through and hit what is behind.
+  if(enemy.solid) {
+    AudioPlayer.playLocal("Bump", me.right);
+    me.death(me);
+    return;
+  }
+  // Nothing off-screen can be shot or scored. Enemies spawn ahead
+  // of the camera and sit frozen past its edge; Auto Fire balls
+  // used to travel out there and kill them (score rising with no
+  // enemy in sight) before the player ever saw them.
+  var viewWidth = window.gameViewWidth ? gameViewWidth() : gamescreen.right,
+      viewHeight = window.gameViewHeight ? gameViewHeight() : gamescreen.bottom;
+  if(enemy.right <= 0 || enemy.left >= viewWidth ||
+     enemy.bottom <= 0 || enemy.top >= viewHeight) return;
   // A shell is destroyed by a fireball (no extra points), so it can
   // never sit there, respawn into a Koopa, and be farmed by Auto
   // Fire over and over.
@@ -239,19 +291,18 @@ function fireEnemy(enemy, me) {
     me.death(me);
     return;
   }
+  // Small non-enemy things (Bowser's fire, bubbles...) are not
+  // targets. Heights are in units, so this must not depend on
+  // unitsize: at unitsize 8 a Goomba (height 8) used to be immune.
+  if(enemy.height < 8) return;
   if(enemy.nofire) {
     if(enemy.nofire > 1) return me.death(me);
     return;
   }
 
-  if(enemy.solid) {
-    AudioPlayer.playLocal("Bump", me.right);
-  }
-  else {
-    AudioPlayer.playLocal("Kick", me.right);
-    enemy.death(enemy, 2);
-    scoreEnemyFire(enemy);
-  }
+  AudioPlayer.playLocal("Kick", me.right);
+  enemy.death(enemy, 2);
+  scoreEnemyFire(enemy);
   me.death(me);
 }
 function fireDeleted() {
@@ -1800,7 +1851,11 @@ function playerStar(me) {
   AudioPlayer.playTheme("Star", true);
   TimeHandler.addEvent(playerRemoveStar, 560, me);
   switchClass(me, "normal", "star");
-  TimeHandler.addSpriteCycle(me, ["star1", "star2", "star3", "star4"], "star", 5);
+  // One fixed, bright star palette for the whole invincibility:
+  // cycling through the pale palettes made Mario flash faint and
+  // hard to see (especially on the night levels), so he now stays
+  // clearly drawn in the same strong colours until the star ends.
+  addClass(me, "star3");
 }
 function playerRemoveStar(me) {
   if(!me.star) return;

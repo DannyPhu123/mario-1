@@ -837,8 +837,12 @@ function emergeUp(me, solid) {
 function flicker(me, cleartime, interval) {
   var cleartime = round(cleartime) || 49,
       interval = round(interval) || 3;
+  // The invincibility window after a hit or a respawn: Mario keeps
+  // the same protected timing (killPlayer checks .flickering), but
+  // he is drawn clearly the whole time instead of blinking in and
+  // out, which made him hard to see and follow.
   me.flickering = true;
-  TimeHandler.addEventInterval(function(me) { me.hidden = !me.hidden; }, interval, cleartime, me);
+  me.hidden = false;
   TimeHandler.addEvent(function(me) { me.flickering = me.hidden = false; }, cleartime * interval + 1, me);
 }
 

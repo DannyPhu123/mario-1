@@ -269,6 +269,30 @@ function maintainCharacters(update) {
       }
     }
     
+    // A player's fireball bursts on the first pipe or other
+    // wall-like block in its path, and dies at the edge of the
+    // visible screen. The normal side-bump test misses a ball
+    // running low into a pipe (characterNotBumping lets it pass),
+    // so Auto Fire balls sailed through pipes and killed enemies
+    // behind them; and with no screen-edge limit they travelled
+    // off-screen and killed frozen, unseen enemies, raising the
+    // score on their own. fireEnemy() also refuses off-screen
+    // targets, so nothing unseen can be shot or scored either way.
+    if(character.alive && !character.dead && character.title == "FireBall") {
+      if(character.right <= 0 || character.left >= gameViewWidth() ||
+         character.top >= gameViewHeight()) {
+        killNormal(character);
+      }
+      else if(window.solids && window.fireballHitsSolid) {
+        for(var si = 0; si < solids.length; ++si) {
+          if(fireballHitsSolid(character, solids[si], prevLeft, prevRight)) {
+            character.death(character);
+            break;
+          }
+        }
+      }
+    }
+
     // Resting tests
     if(character.resting) {
       if(!characterOnResting(character, character.resting)) {
