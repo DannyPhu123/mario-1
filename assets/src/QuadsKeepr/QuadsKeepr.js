@@ -171,17 +171,34 @@ function QuadsKeepr(settings) {
   }
   
   // Public: determineThingQuadrants
-  // Checks and sets the correct quadrants for a Thing
+  // Checks and sets the correct quadrants for a Thing. The column and
+  // row ranges are computed directly instead of testing every
+  // quadrant: this runs for every solid and character every frame,
+  // and on enemy-heavy screens the full scan was a steady cost. The
+  // ranges are exactly the quadrants thingInQuadrant would accept,
+  // visited in the same (column-major) order as before.
   var determineThingQuadrants = this.determineThingQuadrants = function(thing) {
     thing[thing_num_quads] = 0;
-    // Check each Quadrant for collision
-    // (to do: mathematically determine this)
-    for(var i = 0; i < num_quads; ++i)
-      if(thingInQuadrant(thing, quadrants[i])) {
-        setThingInQuadrant(thing, quadrants[i], i);
+    if(!quadrants.length) return;
+    var originLeft = quadrants[0].left,
+        originTop = quadrants[0].top,
+        colStart = Math.ceil((thing[thing_left] - tolerance - originLeft) / quad_width - 1 - 1e-9),
+        colEnd = Math.floor((thing[thing_right] + tolerance - originLeft) / quad_width + 1e-9),
+        rowStart = Math.ceil((thing[thing_top] - tolerance - originTop) / quad_height - 1 - 1e-9),
+        rowEnd = Math.floor((thing[thing_bottom] + tolerance - originTop) / quad_height + 1e-9),
+        col, row, index;
+    if(colStart < 0) colStart = 0;
+    if(rowStart < 0) rowStart = 0;
+    if(colEnd > num_cols - 1) colEnd = num_cols - 1;
+    if(rowEnd > num_rows - 1) rowEnd = num_rows - 1;
+    for(col = colStart; col <= colEnd; ++col) {
+      for(row = rowStart; row <= rowEnd; ++row) {
+        index = col * num_rows + row;
+        setThingInQuadrant(thing, quadrants[index], index);
         if(thing[thing_num_quads] > thing[thing_max_quads])
           return;
       }
+    }
   }
   
   // Let a Thing and Quadrant know they're related

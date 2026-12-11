@@ -125,22 +125,56 @@ function spriteGetArray(colors) {
 // This is called when the sprite's appearance changes.
 function setThingSprite(thing) {
   if(thing.hidden || !thing.title) return;
-  // The cache is first chcked for previous references to the same className
-  var cache = library.cache,
-      width = thing.spritewidth,
+  var width = thing.spritewidth,
       height = thing.spriteheight,
-      title = thing.title,
-      className = thing.className,
-      classes = className.split(/\s+/g).slice(1).sort(), // first one will be thing type (character, solid...)
-      key = title + " " + classes, // ex: "Player player,running,small,two"
-      cached = cache[key],
+      setting = ((window.map && map.area) || window.defaultsetting || {}).setting || "",
+      key = thing.libtype + "|" + thing.title + "|" + thing.className + "|" +
+            setting + "|" + width + "x" + height + "|" + scale,
       sprite;
-      
+  // Already showing exactly this sprite: expanding and repainting it
+  // again (pixel by pixel) is the single most repeated cost when
+  // many enemies animate at once.
+  if(thing.spriteKey === key) { thing.spriteDirty = false; return; }
+  // Well off-screen: remember the sprite is stale and repaint it when
+  // it first comes into view (drawThingOnCanvas), instead of paying
+  // for animation frames nobody can see.
+  if(thing.left != null && thing.right != null && !thing.player &&
+     (thing.right < -unitsizet16 || thing.left > innerWidth + unitsizet16)) {
+    thing.spriteDirty = true;
+    return;
+  }
+  // Identical sprites share one painted canvas. Enemy animation is
+  // synchronised, so dozens of Goombas/Koopas change frame on the
+  // same tick; repainting each one's canvas pixel by pixel that tick
+  // is exactly the frame spike players feel as lag.
+  var canvasCache = library.canvasCache || (library.canvasCache = {}),
+      shared = canvasCache[key];
+  if(shared) {
+    thing.canvas = shared.canvas;
+    thing.context = shared.context;
+    thing.sprite = shared.sprite;
+    thing.num_sprites = 1;
+    thing.sprite_type = "normal";
+    thing.canvasShared = true;
+    thing.spriteKey = key;
+    thing.spriteDirty = false;
+    return;
+  }
+
   // If one isn't found, search for it manually
   sprite = getSpriteFromLibrary(thing);
   if(!sprite) {
     log("Could not get sprite from library on " + thing.title);
     return;
+  }
+  thing.spriteKey = key;
+  thing.spriteDirty = false;
+  // About to repaint: never paint into a canvas other things share.
+  if(thing.canvasShared) {
+    thing.canvas = getCanvas(width * unitsize, height * unitsize);
+    thing.context = thing.canvas.getContext("2d");
+    thing.imageData = null;
+    thing.canvasShared = false;
   }
   if(sprite.multiple) {
     expandObtainedSpriteMultiple(sprite, thing, width, height);
@@ -149,6 +183,8 @@ function setThingSprite(thing) {
   else {
     expandObtainedSprite(sprite, thing, width, height);
     thing.sprite_type = "normal";
+    canvasCache[key] = { canvas: thing.canvas, context: thing.context, sprite: thing.sprite };
+    thing.canvasShared = true;
   }
 }
 
@@ -341,7 +377,9 @@ function findSpriteInLibrary(thing, current, classes) {
 function refillThingCanvas(thing) {
   var canvas = thing.canvas,
       context = thing.context,
-      imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+      imageData = thing.imageData;
+  if(!imageData || imageData.width != canvas.width || imageData.height != canvas.height)
+    imageData = thing.imageData = context.getImageData(0, 0, canvas.width, canvas.height);
   memcpyU8(thing.sprite, imageData.data);
   context.putImageData(imageData, 0, 0);
 }
@@ -396,10 +434,13 @@ function drawThingOnCanvas(context, me) {
   if(me.hidden) return;
   var leftc = me.left,
       topc = me.top;
-  // Skip anything fully off-screen on either side. Things behind the
-  // player used to still be "drawn" every frame (invisible drawImage
-  // calls), which cost more and more the further into a level you got.
-  if(leftc > innerWidth || me.right < 0) return;
+  // Skip anything fully off-screen. Things behind the player used to
+  // still be "drawn" every frame (invisible drawImage calls), which
+  // cost more and more the further into a level you got.
+  if(leftc > context.canvas.width || me.right < 0 ||
+     topc > context.canvas.height || me.bottom < 0) return;
+  // Sprite was left stale while off-screen: repaint it now that it shows.
+  if(me.spriteDirty) setThingSprite(me);
   
   // If there's just one sprite, it's pretty simple
   // drawThingOnCanvasSingle(context, me.canvas, me, leftc, topc);
@@ -561,9 +602,19 @@ function drawPatternOnCanvas(context, source, leftc, topc, unitwidth, unitheight
   // redrawn sprite still shows through.
   var pattern = source.__pattern;
   if(!pattern) pattern = source.__pattern = context.createPattern(source, "repeat");
+  // Only fill the part that lands on the canvas. The floor pattern
+  // spans the whole level (thousands of pixels wide and far below
+  // the screen); asking the GPU to fill all of it every frame, just
+  // to clip most of it away, was a major per-frame cost. The fill
+  // rectangle is offset within the translated space so the pattern
+  // phase stays exactly where it was.
+  var x0 = Math.max(leftc, 0), y0 = Math.max(topc, 0),
+      x1 = Math.min(leftc + unitwidth, context.canvas.width),
+      y1 = Math.min(topc + unitheight, context.canvas.height);
+  if(x1 <= x0 || y1 <= y0) return;
   context.translate(leftc, topc);
   context.fillStyle = pattern;
-  context.fillRect(0, 0, unitwidth, unitheight);
+  context.fillRect(x0 - leftc, y0 - topc, x1 - x0, y1 - y0);
   context.translate(-leftc, -topc);
 }
 
@@ -572,9 +623,12 @@ function clearAllSprites(clearcache) {
   var arrs = [window.solids, window.characters, window.scenery],
       arr, i;
   for(arr in arrs)
-    for(i in (arr = arrs[arr]))
+    for(i in (arr = arrs[arr])) {
+      arr[i].spriteKey = null; // force a repaint under the new setting
+      arr[i].spriteDirty = false;
       setThingSprite(arr[i]);
-  if(clearcache) library.cache = {};
+    }
+  if(clearcache) { library.cache = {}; library.canvasCache = {}; }
 }
 
 // http://www.html5rocks.com/en/tutorials/webgl/typed_arrays/

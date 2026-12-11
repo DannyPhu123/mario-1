@@ -787,6 +787,7 @@ function resetLibrary() {
       },
     },
     cache: {},
+    canvasCache: {},
     posts: []
   };
   library.filters = filters;

@@ -262,9 +262,14 @@ function TimeHandlr(settings) {
     if(!me || !settings || !settings.length) return true;
     if(cycleCheckValidity != null && !me[cycleCheckValidity]) return true;
     
-    // Get rid of the previous class, from settings (-1 by default)
-    if(settings.oldclass != -1 && settings.oldclass !== "")
-      removeClass(me, settings.oldclass);
+    // Get rid of the previous class, from settings (-1 by default).
+    // Batched (third argument): the next class is added right below,
+    // so redrawing the sprite for the in-between state is wasted work.
+    var removedOld = false;
+    if(settings.oldclass != -1 && settings.oldclass !== "") {
+      removeClass(me, settings.oldclass, true);
+      removedOld = true;
+    }
     
     // Move to the next location in settings, as a circular list
     settings.loc = ++settings.loc % settings.length;
@@ -282,10 +287,10 @@ function TimeHandlr(settings) {
         return false;
       }
       // For non-strings, return true (to stop) if the name evaluated to be false
-      else return (name === false);
+      else { if(removedOld) removeClass(me, ""); return (name === false); }
     }
-    // Otherwise since current was false, return true (to stop) if it's === false 
-    else return (current === false);
+    // Otherwise since current was false, return true (to stop) if it's === false
+    else { if(removedOld) removeClass(me, ""); return (current === false); }
   }
   
   /* Event Handling

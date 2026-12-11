@@ -42,6 +42,7 @@ function getCanvas(width, height, stylemult) {
 
 function step(num) {
   unpause();
+  window.upkeepAcc = timer; // owe exactly one fixed step
   upkeep();
   pause();
   if(num > 0) step(num - 1);
@@ -116,6 +117,15 @@ function updateSize(me) {
   me.spritewidthpixels = me.spritewidth * unitsize;
   me.spriteheightpixels = me.spriteheight * unitsize;
   var canvas;
+  if(me.canvasShared) {
+    // Shared sprite canvas: take a private one before resizing it,
+    // or every other thing showing that sprite would break.
+    me.canvas = getCanvas(me.spritewidthpixels, me.spriteheightpixels);
+    me.context = me.canvas.getContext("2d");
+    me.imageData = null;
+    me.canvasShared = false;
+    me.spriteKey = null;
+  }
   if(canvas = me.canvas) {
     canvas.width = me.spritewidthpixels;
     canvas.height = me.spriteheightpixels;
@@ -247,7 +257,12 @@ function determineThingCollisions(me) {
   
   // Cur is each quadrant this object is in, and other is each other object in them.
   var cur, others, other, contents,
-      i, j, leni, lenj;
+      i, j, leni, lenj,
+      // Cached bounds for the quick reject below: most things sharing
+      // a quadrant are nowhere near touching, and on enemy-heavy
+      // screens this loop is the hot path.
+      meLeft = me.left + unitsize, meRight = me.right - unitsize,
+      meTop = me.top, meBottom = me.bottom;
   
   // Unless directed not to, make sure this doesn't overlap anything
   // Overlaps are actually added a few lines down, under collisions for solids
@@ -262,11 +277,14 @@ function determineThingCollisions(me) {
       other = others[j];
       
       if(me == other) break; // breaking prevents double collisions
+      // Quick reject (the same test objectsTouch makes, inlined):
+      if(other.left >= meRight || other.right <= meLeft ||
+         other.top > meBottom || other.bottom < meTop) continue;
       if(!other.alive || other.scenery || other.nocollide) continue; // not removed in upkeep
-      
+
       // The .hidden check is required. Try the beginning of 2-1 without it.
       // visual_scenery is also necessary because of Pirhanas (nothing else uses that)
-      if(objectsTouch(me, other) && (me.player || (!other.hidden || !(other.visual_scenery && other.visual_scenery.hidden)) || solidOnCharacter(other, me))) {
+      if(me.player || (!other.hidden || !(other.visual_scenery && other.visual_scenery.hidden)) || solidOnCharacter(other, me)) {
         // Collisions for characters are simple
         if(other.character)
           // if(charactersTouch(me, other))
@@ -683,22 +701,39 @@ function shiftScaleStringVert(me, string, yvel) {
 
 function setClass(me, strin) { me.className = strin; setThingSprite(me); }
 function setClassInitial(me, strin) { me.className = strin; }
-function addClass(me, strin) { me.className += " " + strin; setThingSprite(me); }
-function removeClass(me, strout) { me.className = me.className.replace(new RegExp(" " + strout,"gm"),''); setThingSprite(me); }
-function switchClass(me, strout, strin) { removeClass(me, strout); addClass(me, strin); }
+// The optional third argument batches class changes: sprite cycles
+// remove one class and add the next every few ticks, and redrawing
+// the sprite for the intermediate state too was pure waste — with
+// many enemies animating, that was a steady per-frame cost.
+function addClass(me, strin, nosprite) {
+  me.className += " " + strin;
+  if(!nosprite) setThingSprite(me);
+}
+function removeClass(me, strout, nosprite) {
+  if(strout) {
+    var parts = me.className.split(" "), kept = [], i;
+    for(i = 0; i < parts.length; ++i)
+      if(parts[i] && parts[i] != strout) kept.push(parts[i]);
+    me.className = kept.join(" ");
+  }
+  if(!nosprite) setThingSprite(me);
+}
+function switchClass(me, strout, strin) { removeClass(me, strout, true); addClass(me, strin); }
 function removeClasses(me) {
   var strings, arr, i, j;
   for(i = 1; i < arguments.length; ++i) {
     arr = arguments[i];
     if(!(arr instanceof Array)) arr = arr.split(" ");
     for(j = arr.length - 1; j >= 0; --j)
-      removeClass(me, arr[j]);
+      removeClass(me, arr[j], true);
   }
+  setThingSprite(me);
 }
 function addClasses(me, strings) {
   var arr = strings instanceof Array ? strings : strings.split(" ");
   for(var i = arr.length - 1; i >= 0; --i)
-    addClass(me, arr[i]);
+    addClass(me, arr[i], true);
+  setThingSprite(me);
 }
 // Used in Editor
 function addElementClass(element, strin) { element.className += " " + strin; }

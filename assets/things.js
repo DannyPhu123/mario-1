@@ -765,6 +765,12 @@ function moveHammerBro(me) {
 }
 function throwHammer(me, count) {
   if(!characterIsAlive(me) || me.nothrow || me.right < -unitsizet32) return;
+  // Off-screen to the right: wait until he is near the screen instead
+  // of spawning hammers nobody can see.
+  if(me.left > innerWidth + unitsizet32) {
+    TimeHandler.addEvent(throwHammer, 70, me, 7);
+    return;
+  }
   if(count != 3) {
     switchClass(me, "thrown", "throwing");
   }
@@ -785,7 +791,7 @@ function throwHammer(me, count) {
   }, 14, me);
 }
 function jumpHammerBro(me) {
-  if(!characterIsAlive(me)) return true; // finish
+  if(!characterIsAlive(me) || me.right < QuadsKeeper.getDelX()) return true; // finish
   if(!me.resting) return; // just skip
   // If it's ok, jump down
   if(map.floor - (me.bottom / unitsize) >= jumplev1 - 2 && me.resting.name != "floor" && Math.floor(Math.random() * 2)) {
@@ -822,6 +828,12 @@ function Cannon(me, height, nofire) {
 function moveCannonInit(me) {
   TimeHandler.addEventInterval(
     function(me) {
+      // A cannon culled behind the camera must stop for good: its
+      // interval otherwise keeps spawning invisible Bullet Bills at
+      // stale coordinates for the rest of the level.
+      if(me.right < QuadsKeeper.getDelX()) return true;
+      if(me.left > innerWidth + unitsizet32 || me.right < -unitsizet32)
+        return; // too far off-screen to matter yet
       if(player.right > me.left - unitsizet8 && player.left < me.right + unitsizet8)
         return; // don't fire if Player is too close
       var spawn = new Thing(BulletBill);
@@ -2307,10 +2319,12 @@ function castleBlockSpawn(me) {
   TimeHandler.addEventInterval(castleBlockEvent, me.timeout, Infinity, me);
 }
 function castleBlockEvent(me) {
+  if(me.right < QuadsKeeper.getDelX()) return true; // culled behind: stop
   me.midx = me.left;// + me.width * unitsize / 2;
   me.midy = me.top;// + me.height * unitsize / 2;
   me.counter = 0;
   me.angle += me.dt
+  if(me.left > innerWidth + unitsizet32 || me.right < -unitsizet32) return;
   // Skip i=0 because it doesn't move
   for(var i = 1; i < me.balls.length; ++i) {
     setMidX(me.balls[i], me.midx + (i) * unitsizet4 * Math.cos(me.angle * Math.PI), true);
@@ -2547,8 +2561,29 @@ function CastleDoorDetector(me) {
   setSolid(me, "castledoor");
   me.hidden = true;
 }
+// Make sure every piece of the flag assembly (detector, flag, stone,
+// pole, castle door) is actually in the world at its proper place.
+// A player who jumps clean over the pole — or even past the castle —
+// is rescued by the crossing check in upkeep.js, and by then some
+// pieces may not have spawned yet, or may already have been culled
+// behind the camera; without this the slide-down and the walk into
+// the castle door would use stale coordinates and never finish.
+function ensureFlagParts(detector) {
+  var parts = detector.flagParts || [], part, i;
+  for(i = 0; i < parts.length; ++i) {
+    part = parts[i];
+    if(!part || part.flagWorldLeft == null) continue;
+    var left = part.flagWorldLeft * unitsize - gamescreen.left,
+        top = part.flagWorldTop * unitsize;
+    if(!part.placed || solids.indexOf(part) < 0) addThing(part, left, top);
+    else { setLeft(part, left); setTop(part, top); }
+  }
+}
 function FlagCollision(me, detector) {
   if(!me || !me.player) return killNormal(me);
+  if(detector.flagTriggered) return;
+  detector.flagTriggered = true;
+  ensureFlagParts(detector);
   window.detector = detector;
   AudioPlayer.pause();
   AudioPlayer.play("Flagpole");
@@ -2561,6 +2596,13 @@ function FlagCollision(me, detector) {
   player.xvel = player.yvel = player.keys.up = player.keys.jump = map.canscroll = map.ending = player.movement = 0;
   player.nocollidechar = true;
   setRight(me, detector.pole.left, true);
+  // Coming in over the top of the pole (or sunk into the ground past
+  // the castle) still starts the slide from a sane place on the pole:
+  // never above the pole top, never below the stone at its base.
+  if(me.bottom < detector.pole.top + unitsizet8)
+    setBottom(me, detector.pole.top + unitsizet8, true);
+  else if(me.bottom > detector.stone.top)
+    setBottom(me, detector.stone.top, true);
   removeClasses(me, "running jumping skidding");
   addClass(me, "climbing animated");
   updateSize(me);

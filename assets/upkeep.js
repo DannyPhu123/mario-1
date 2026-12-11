@@ -1,61 +1,47 @@
 /* Upkeep.js */
 // Contains functions associated with the upkeep
 
-function upkeep() {
-  if(window.paused) return;
-  // window.nextupk = requestAnimationFrame(upkeep);
-  window.nextupk = setTimeout(upkeep, timer);
-  
-  // See utility.js::fastforward
-  for(var i = window.speed; i > 0; --i) {
-    
-    // Adjust for differences in performance
-    adjustFPS();
-    
-    // Quadrants upkeep
-    QuadsKeeper.determineAllQuadrants(solids);
-    
-    // Solids upkeep
-    maintainSolids();
+// Fixed-timestep accumulator: the simulation always advances in
+// timer-sized steps, however long the last frame actually took.
+// Before this, one upkeep call ran exactly one step no matter how
+// much real time had passed, so on a busy screen (many enemies) the
+// whole game ran in slow motion. Now a slow frame runs the steps it
+// owes (capped, so a long stall cannot spiral) and renders once.
+var upkeepLast = 0,
+    upkeepAcc = 0;
 
-    // Scenery upkeep
-    maintainScenery();
-    
-    // Character upkeep
-    maintainCharacters();
-    
-    // Player specific
-    maintainPlayer();
-    
-    // Texts upkeep, if there are any
-    if(texts.length) maintainTexts();
-    
-    // Events upkeep
-    TimeHandler.handleEvents();
-    // handleEvents();
-    
-    refillCanvas();
-    
-  }
-  
-  // Auto fire (C key / AUTO FIRE button): throw fireballs automatically,
-  // and keep the run key held so Mario sprints like holding FIRE in the
-  // original game (re-asserted here so it also survives respawns).
-  if(window.autofire && window.player && player.alive && !player.dead && !player.keys.crouch) {
-    player.keys.sprint = 1;
-    if(player.power == 3 && --window.autofire_cool <= 0) {
-      player.fire();
-      window.autofire_cool = 21; // about 350ms at 60fps
-    }
-  }
+function upkeep() {
+  if(window.paused) { upkeepLast = 0; upkeepAcc = 0; return; }
+  window.nextupk = setTimeout(upkeep, timer);
+
+  var nowMs = (window.performance && performance.now) ? performance.now() : Date.now(),
+      elapsed = upkeepLast ? nowMs - upkeepLast : 0;
+  upkeepLast = nowMs;
+  if(elapsed > 250) elapsed = 250; // tab switch / long stall: don't fast-forward
+  if(elapsed < 0) elapsed = 0;
+  adjustFPS(elapsed);
+
+  var speed = window.speed || 1; // See utility.js::fastforward
+  upkeepAcc += elapsed * speed;
+  var steps = Math.floor(upkeepAcc / timer),
+      maxSteps = 3 * speed;
+  if(steps > maxSteps) { steps = maxSteps; upkeepAcc = 0; }
+  else upkeepAcc -= steps * timer;
 
   // Holding FIRE (F key / FIRE touch button / gamepad) is the run
-  // button: while it is physically held, keep the sprint key asserted.
-  // Re-asserting every frame (like auto fire above) means a held FIRE
-  // always makes Mario run at full speed, even if a respawn or a
-  // location change handed him a fresh keys object mid-hold.
-  if(window.sprint_held && window.player && player.alive && !player.dead && !player.keys.crouch) {
-    player.keys.sprint = 1;
+  // button, and AUTO FIRE keeps it held too. Re-asserting before the
+  // steps (instead of after, as before) means a held FIRE always
+  // makes Mario run at full speed in the very next step, even if a
+  // respawn handed him a fresh keys object mid-hold.
+  if(window.player && player.alive && !player.dead && player.keys && !player.keys.crouch) {
+    if(window.sprint_held || window.autofire) player.keys.sprint = 1;
+    if(window.autofire && player.power == 3) {
+      window.autofire_cool -= steps;
+      if(window.autofire_cool <= 0) {
+        player.fire();
+        window.autofire_cool = 21; // about 350ms at 60fps
+      }
+    }
   }
 
   // CHEAT: always fire flower — Mario is kept in fire form (power 3)
@@ -67,6 +53,57 @@ function upkeep() {
     playerGetsFire(player, true);
     setThingSprite(player);
   }
+
+  for(var i = 0; i < steps; ++i) {
+    // Rescue a player who is already past the flagpole (jumped over
+    // the top, or past the castle) before anything gets culled.
+    checkFlagCrossing();
+
+    // Quadrants upkeep
+    QuadsKeeper.determineAllQuadrants(solids);
+
+    // Solids upkeep
+    maintainSolids();
+
+    // Scenery upkeep
+    maintainScenery();
+
+    // Character upkeep
+    maintainCharacters();
+
+    // Player specific
+    maintainPlayer();
+
+    // Texts upkeep, if there are any
+    if(texts.length) maintainTexts();
+
+    // Events upkeep
+    TimeHandler.handleEvents();
+  }
+
+  // Render once per frame, however many steps ran.
+  refillCanvas();
+}
+
+// The flag detector's collision box ends at the top of the pole, so
+// a running jump from the staircase can sail clean over it — and
+// over the castle — leaving Mario stuck past the end of the level,
+// half sunk in the ground. Crossing the pole's x at any height
+// finishes the level exactly like touching the flag.
+function checkFlagCrossing() {
+  if(!window.flagDetectors || !flagDetectors.length) return false;
+  if(!window.player || !player.alive || player.dead || player.dying || player.piping) return false;
+  var playerWorldRight = player.left + gamescreen.left + player.width * unitsize,
+      detector, i;
+  for(i = 0; i < flagDetectors.length; ++i) {
+    detector = flagDetectors[i];
+    if(detector.flagTriggered || detector.areaRef !== window.area) continue;
+    if(playerWorldRight - unitsize > detector.flagWorldLeft * unitsize) {
+      FlagCollision(player, detector);
+      return true;
+    }
+  }
+  return false;
 }
 
 // Scenery (clouds, hills, bushes, water...) is pure decoration, but
@@ -86,20 +123,23 @@ function maintainScenery() {
   }
 }
 
-function adjustFPS() {
+function adjustFPS(elapsed) {
+  if(!elapsed || elapsed <= 0) return;
   window.time_now = now();
-  var time_diff = time_now - time_prev,
-      fps_actual = roundDigit(1000 / time_diff, .001);
-  
+  var fps_actual = roundDigit(1000 / elapsed, .001);
+  if(fps_actual > fps_target * 2) fps_actual = fps_target * 2;
+
   window.fps = roundDigit((.7 * fps) + (.3 * fps_actual), .01);
   window.realtime = fps_target / fps;
-  
+
   window.time_prev = time_now;
 }
 
 function pause(big) {
   if(paused && !window.nextupk) return;
   cancelAnimationFrame(nextupk);
+  upkeepLast = 0;
+  upkeepAcc = 0;
   AudioPlayer.pause();
   paused = true;
   if(big) AudioPlayer.play("Pause");
@@ -115,21 +155,48 @@ function unpause() {
 
 // Solids by themselves don't really do much
 function maintainSolids(update) {
-  for(var i = 0, solid; i < solids.length; ++i) {
+  var delx = QuadsKeeper.getDelX(), solid, i;
+  for(i = 0; i < solids.length; ++i) {
     solid = solids[i];
     if(solid.alive) {
       if(solid.movement) solid.movement(solid);
     }
-    if(!solid.alive || solid.right < QuadsKeeper.getDelX())
+    if(!solid.alive || solid.right < delx) {
       deleteThing(solid, solids, i);
+      --i; // splicing shifts the next solid into this slot
+    }
   }
 }
 
 function maintainCharacters(update) {
   var delx = gamescreen.right + QuadsKeeper.getOutDifference(),
+      delxLeft = QuadsKeeper.getDelX(),
+      // Enemies (and coins) only update near the visible screen.
+      // They spawn up to a third of a screen ahead and used to keep
+      // simulating — gravity, quadrant assignment, collision checks
+      // against everything nearby — well off both edges, which is
+      // what made enemy-heavy screens lag and drop frames. Bullet
+      // Bills and Lakitu are exempt: one flies in from off-screen
+      // cannons, the other hovers relative to the player.
+      margin = unitsizet32,
+      viewLeft = -margin,
+      viewRight = innerWidth + margin,
       character, i;
   for(i = 0; i < characters.length; ++i) {
     character = characters[i];
+    if(character.alive && !map.shifting &&
+       (character.group == "coin" ||
+        (character.group == "enemy" && character.title != "BulletBill" && character.title != "Lakitu"))) {
+      if(character.right < delxLeft) {
+        deleteThing(character, characters, i);
+        --i;
+        continue;
+      }
+      if(character.right < viewLeft || character.left > viewRight) {
+        character.numquads = 0; // not in any quadrant: nothing collides with it
+        continue;
+      }
+    }
     // Gravity
     if(!character.resting) {
       if(!character.nofall) character.yvel += character.gravity || map.gravity;
@@ -161,6 +228,7 @@ function maintainCharacters(update) {
           (character.numquads == 0 || character.left > delx) && !character.outerok) {
           // (character.top > gamescreen.bottom - gamescreen.top || character.left < + quads.width * -1)) {
         deleteThing(character, characters, i);
+        --i;
       }
       else {
         if(!character.nomove && character.movement)
@@ -168,13 +236,14 @@ function maintainCharacters(update) {
         // if(update) updateDisplay(character);
       }
     }
-    else if(!map.shifting) deleteThing(character, characters, i);
+    else if(!map.shifting) { deleteThing(character, characters, i); --i; }
     
   }
 }
 
 function maintainPlayer(update) {
   if(!player.alive) return;
+  if(checkFlagCrossing()) return;
 
   // CHEAT support: remember the last spot Mario stood on solid
   // ground (in world coordinates), so the invincibility cheat can

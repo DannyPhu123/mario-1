@@ -234,6 +234,7 @@ function setAreaPreCreation(area) {
   window.characters = [];
   window.solids = [];
   window.scenery = [];
+  window.flagDetectors = [];
   clearTexts();
   area.precharacters = [];
   area.presolids = [];
@@ -337,7 +338,7 @@ function spawnMap() {
   current = map.current_character;
   while(arrlen > current && screenright >= (prething = arr[current]).xloc * unitsize) {
     thing = prething.object;
-    addThing(thing, prething.xloc * unitsize - gamescreen.left, prething.yloc * unitsize);
+    if(!thing.placed) addThing(thing, prething.xloc * unitsize - gamescreen.left, prething.yloc * unitsize);
     thing.placenum = current;
     ++current;
   }
@@ -349,7 +350,7 @@ function spawnMap() {
   current = map.current_solid;
   while(arrlen > current && screenrightpq >= (prething = arr[current]).xloc * unitsize) {
     thing = prething.object;
-    addThing(thing, prething.xloc * unitsize - gamescreen.left, prething.yloc * unitsize);
+    if(!thing.placed) addThing(thing, prething.xloc * unitsize - gamescreen.left, prething.yloc * unitsize);
     thing.placenum = current;
     ++current;
   }
@@ -361,7 +362,7 @@ function spawnMap() {
   current = map.current_scenery;
   while(arrlen > current && screenrightpq >= (prething = arr[current]).xloc * unitsize) {
     thing = prething.object;
-    addThing(thing, prething.xloc * unitsize - gamescreen.left, prething.yloc * unitsize);
+    if(!thing.placed) addThing(thing, prething.xloc * unitsize - gamescreen.left, prething.yloc * unitsize);
     thing.placenum = current;
     ++current;
   }
@@ -811,12 +812,35 @@ function endCastleOutside(xloc, yloc, castlevel, wall, dist) {
   yloc = yloc || 0;
   if(castlevel) castlevel = castlev;
   dist = dist || 20;
-  var detect = pushPreThing(FlagDetector, xloc + 7, yloc + 108).object,
+  var refx = map.refx, refy = map.refy,
+      detect = pushPreThing(FlagDetector, xloc + 7, yloc + 108).object,
       detect2 = pushPreThing(CastleDoorDetector, xloc + 60 + (castlev == 0) * 8, 8).object;
   detect.flag = pushPreThing(Flag, xloc + .5, yloc + 79.5).object;
   detect.stone = pushPreThing(Stone, xloc + 4, yloc + 8).object;
   detect.top = pushPreThing(FlagTop, xloc + 6.5, 84).object;
   detect.pole = pushPreThing(FlagPole, xloc + 8, 80).object;
+  // Remember where the flag assembly sits in world units (the same
+  // coordinates pushPreThing used) and register the detector, so
+  // upkeep can finish the level whenever the player crosses the
+  // pole's x — including a jump clean over the top of the pole,
+  // which the detector's collision box alone cannot catch.
+  function markFlagPart(part, x, y) {
+    part.flagWorldLeft = refx + x;
+    part.flagWorldTop = refy - y;
+    return part;
+  }
+  markFlagPart(detect, xloc + 7, yloc + 108);
+  markFlagPart(detect2, xloc + 60 + (castlev == 0) * 8, 8);
+  markFlagPart(detect.flag, xloc + .5, yloc + 79.5);
+  markFlagPart(detect.stone, xloc + 4, yloc + 8);
+  markFlagPart(detect.top, xloc + 6.5, 84);
+  markFlagPart(detect.pole, xloc + 8, 80);
+  detect.door = detect2;
+  detect.flagParts = [detect, detect.flag, detect.stone, detect.top, detect.pole, detect2];
+  detect.areaRef = map.area;
+  detect.mapRef = map;
+  if(!window.flagDetectors) window.flagDetectors = [];
+  window.flagDetectors.push(detect);
   
   // detect2.castle = pushPreScenery("Castle", xloc + dist, yloc + castlevel).object;
   if(wall) pushPreScenery("CastleWall", xloc + dist + 72, yloc, wall);
