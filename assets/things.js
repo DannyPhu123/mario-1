@@ -1263,6 +1263,10 @@ function moveSpinyEgg(me) {
 function createSpiny(me) {
   var spawn = new Thing(Spiny);
   addThing(spawn, me.left, me.top);
+  // Land exactly where the egg landed: feet on the same surface,
+  // never half-sunk into the floor.
+  setBottom(spawn, me.bottom);
+  spawn.resting = me.resting;
   spawn.moveleft = objectToLeft(player, spawn);
   killNormal(me);
 }
@@ -1317,11 +1321,12 @@ function Coin(me, solid) {
   me.group = "coin";
   me.width = 5;
   me.height = 7;
-  // The coin face is drawn round in a 7x7-unit sprite (centered on
-  // the narrower collision box when drawn, see sprites.js), so it
-  // is round with square pixels instead of a tall oval.
-  me.spritewidth = 7;
-  me.spriteheight = 7;
+  // The coin face is drawn round inside a full 8x8-unit tile
+  // sprite (centred on the narrower collision box when drawn, see
+  // sprites.js), so it is round with square pixels, sits squarely
+  // in the tile grid and never sinks into the ground.
+  me.spritewidth = 8;
+  me.spriteheight = 8;
   me.nofall = me.coin = me.nofire = me.nocollidechar = me.nokillend = me.onlyupsolids = me.skipoverlaps = true;
   me.tolx = 0;
   me.toly = unitsized2;
@@ -1874,11 +1879,10 @@ function playerStar(me) {
   AudioPlayer.playTheme("Star", true);
   TimeHandler.addEvent(playerRemoveStar, 560, me);
   switchClass(me, "normal", "star");
-  // One fixed, bright star palette for the whole invincibility:
-  // cycling through the pale palettes made Mario flash faint and
-  // hard to see (especially on the night levels), so he now stays
-  // clearly drawn in the same strong colours until the star ends.
-  addClass(me, "star3");
+  // Mario keeps his normal colours for the whole invincibility,
+  // with a steady gold glow drawn around him (sprites.js).
+  // Recolouring the whole sprite through the star palettes read
+  // as a colour glitch, not as invincibility.
 }
 function playerRemoveStar(me) {
   if(!me.star) return;
@@ -2127,7 +2131,9 @@ function placePlayerOnSafeGround(spot, createNewPlayer) {
   var desiredScreenLeft = Math.min(unitsizet32, gameViewWidth() / 3),
       desiredCameraLeft = Math.max(0, targetWorldLeft - desiredScreenLeft),
       dx = desiredCameraLeft - gamescreen.left, i, data, thing;
-  if(dx) scrollWindow(dx);
+  // A respawn teleport may move the camera back to the safe spot;
+  // ordinary gameplay scrolling never does (see scrollWindow).
+  if(dx) scrollWindow(dx, 0, true);
 
   // Restore any support that was culled behind the camera.
   for(i = 0; i < spot.supports.length; ++i) {
@@ -2158,11 +2164,20 @@ function placePlayerOnSafeGround(spot, createNewPlayer) {
   // Stand at full height for his power with his feet exactly on
   // the safe surface: a Mario who fell while crouching (11-unit
   // box, 16-unit sprite) respawned with his legs/waist sunk into
-  // the ground at the pit's edge.
+  // the ground at the pit's edge. Fire form (power 3, or the
+  // Always Fire Flower cheat) always respawns at the full
+  // 16-unit height, canvas included — never a tile shorter.
+  if(window.cheats && window.cheats.fire) {
+    player.power = 3;
+    data.playerpower = 3;
+  }
   var standHeight = player.power > 1 ? 16 : 8;
-  if(player.height != standHeight || player.spriteheight != standHeight) {
+  if(player.height != standHeight || player.spriteheight != standHeight ||
+     !player.canvas ||
+     player.canvas.height !== standHeight * unitsize) {
     player.height = player.spriteheight = standHeight;
     updateSize(player);
+    player.spriteKey = null;
     setThingSprite(player);
   }
   setBottom(player, spot.bottom);
@@ -2206,7 +2221,9 @@ function respawnAfterFallDeath() {
   var pending = window.pendingFallRespawn;
   window.pendingFallRespawn = null;
   if(!pending || pending.map !== window.map || pending.area !== window.area) return;
-  data.playerpower = 1;
+  // A fall death normally respawns small; the Always Fire Flower
+  // cheat respawns in full-height fire form instead.
+  data.playerpower = (window.cheats && window.cheats.fire) ? 3 : 1;
   if(placePlayerOnSafeGround(pending.spot, true) ||
      placePlayerOnSafeGround(
        findSafeGroundSpotBeforeFall(pending.fallWorldLeft, pending.fallWorldRight),

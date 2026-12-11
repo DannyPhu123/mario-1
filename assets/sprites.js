@@ -135,7 +135,15 @@ function setThingSprite(thing) {
   // Already showing exactly this sprite: expanding and repainting it
   // again (pixel by pixel) is the single most repeated cost when
   // many enemies animate at once.
-  if(thing.spriteKey === key) { thing.spriteDirty = false; return; }
+  // The canvas must also be exactly the sprite's pixel size: a
+  // canvas left at a previous size (small Mario's 8-unit canvas
+  // reused for fire Mario, say) would draw him truncated/short
+  // even though the sprite key matches.
+  if(thing.spriteKey === key && thing.canvas &&
+     thing.canvas.width === width * unitsize &&
+     thing.canvas.height === height * unitsize) {
+    thing.spriteDirty = false; return;
+  }
   // Well off-screen: remember the sprite is stale and repaint it when
   // it first comes into view (drawThingOnCanvas), instead of paying
   // for animation frames nobody can see.
@@ -150,7 +158,8 @@ function setThingSprite(thing) {
   // is exactly the frame spike players feel as lag.
   var canvasCache = library.canvasCache || (library.canvasCache = {}),
       shared = canvasCache[key];
-  if(shared) {
+  if(shared && shared.canvas.width === width * unitsize &&
+     shared.canvas.height === height * unitsize) {
     thing.canvas = shared.canvas;
     thing.context = shared.context;
     thing.sprite = shared.sprite;
@@ -170,8 +179,12 @@ function setThingSprite(thing) {
   }
   thing.spriteKey = key;
   thing.spriteDirty = false;
-  // About to repaint: never paint into a canvas other things share.
-  if(thing.canvasShared) {
+  // About to repaint: never paint into a canvas other things share,
+  // and never into a canvas of the wrong size (that truncates the
+  // sprite, e.g. fire Mario losing his lower half after a respawn).
+  if(thing.canvasShared || !thing.canvas ||
+     thing.canvas.width !== width * unitsize ||
+     thing.canvas.height !== height * unitsize) {
     thing.canvas = getCanvas(width * unitsize, height * unitsize);
     thing.context = thing.canvas.getContext("2d");
     thing.imageData = null;
@@ -383,6 +396,15 @@ function refillThingCanvas(thing) {
   var canvas = thing.canvas,
       context = thing.context,
       imageData = thing.imageData;
+  // A stale sprite from a previous size (updateSize resized the
+  // canvas after a grow/shrink/respawn) must not be copied in
+  // truncated: clear and force a repaint at the correct size.
+  if(!thing.sprite || thing.sprite.length !== canvas.width * canvas.height * 4) {
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    thing.spriteKey = null;
+    thing.spriteDirty = true;
+    return;
+  }
   if(!imageData || imageData.width != canvas.width || imageData.height != canvas.height)
     imageData = thing.imageData = context.getImageData(0, 0, canvas.width, canvas.height);
   memcpyU8(thing.sprite, imageData.data);
@@ -443,8 +465,9 @@ function drawThingOnCanvas(context, me) {
   if(me.hidden) return;
   var leftc = me.left,
       topc = me.top;
-  // A coin's round 7-unit sprite is centered on its 5-unit
-  // collision box.
+  // A coin's round face fills its 8-unit tile sprite, centred on
+  // the narrower 5-unit collision box, so it sits squarely in the
+  // tile grid instead of sinking into the ground below it.
   if(me.group == "coin") leftc -= unitsize;
   // A character whose sprite is taller than its collision box
   // (crouching big Mario: 16-unit sprite, 11-unit box) is drawn
@@ -460,8 +483,24 @@ function drawThingOnCanvas(context, me) {
   // cost more and more the further into a level you got.
   if(leftc > context.canvas.width || me.right < 0 ||
      topc > context.canvas.height || me.bottom < 0) return;
-  // Sprite was left stale while off-screen: repaint it now that it shows.
-  if(me.spriteDirty) setThingSprite(me);
+  // Sprite was left stale while off-screen (or its canvas was
+  // resized under it): repaint it now that it shows.
+  if(me.spriteDirty || !me.spriteKey) setThingSprite(me);
+  // Star invincibility: a steady gold glow around Mario instead of
+  // recolouring his whole sprite, which read as a colour glitch.
+  if(me.player && me.star && me.num_sprites == 1) {
+    context.save();
+    context.strokeStyle = "rgba(255, 200, 40, 0.9)";
+    context.lineWidth = Math.max(2, unitsize);
+    context.beginPath();
+    context.ellipse(leftc + me.spritewidth * unitsize / 2,
+                    topc + me.spriteheight * unitsize / 2,
+                    me.spritewidth * unitsize * 0.72,
+                    me.spriteheight * unitsize * 0.54,
+                    0, 0, Math.PI * 2);
+    context.stroke();
+    context.restore();
+  }
   
   // If there's just one sprite, it's pretty simple
   // drawThingOnCanvasSingle(context, me.canvas, me, leftc, topc);

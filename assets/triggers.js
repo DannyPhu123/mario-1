@@ -580,6 +580,21 @@ function ensureCheatPanel() {
     if(key) {
       window.cheats[key] = !window.cheats[key];
       updateCheatPanel();
+      // Turning a cheat on refills what it protects right away:
+      // infinite lives back to 99, infinite time back to 999.
+      if(window.cheats[key] && window.data) {
+        if(key == "lives") {
+          data.lives.amount = 99;
+          updateDataElement(data.lives);
+          if(window.twoPlayerMode && window.playerSlots)
+            window.playerSlots[window.currentPlayerNum].lives = 99;
+        }
+        else if(key == "time") {
+          data.time.amount = 999;
+          if(window.map) map.time = 999;
+          updateDataElement(data.time);
+        }
+      }
       // Turning Always Fire Flower on raises Mario to fire form
       // right away, even behind the panel.
       if(key == "fire" && window.cheats.fire &&
@@ -629,9 +644,10 @@ function closeCheatMenu() {
 }
 
 // Jump straight to a level. From the title menu this starts a fresh
-// 1-player game first; during play it keeps the current lives,
-// score and power, and in a 2-player game the current player's own
-// progress moves to the chosen level too.
+// 1-player game first; during play it keeps the current lives and
+// power, and in a 2-player game the current player's own progress
+// moves to the chosen level too. The score does NOT carry over:
+// a cheat jump starts the chosen level from zero points.
 function cheatGoToLevel(w, l) {
   var el = document.getElementById("cheat-panel");
   if(el) el.style.display = "none";
@@ -641,8 +657,15 @@ function cheatGoToLevel(w, l) {
     hideStartMenu();
     startNewGame(1);
   }
-  if(window.twoPlayerMode && window.playerSlots)
+  if(window.data) {
+    data.score.amount = 0;
+    data.scoreold = 0;
+    updateDataElement(data.score);
+  }
+  if(window.twoPlayerMode && window.playerSlots) {
     window.playerSlots[window.currentPlayerNum].map = [w, l];
+    window.playerSlots[window.currentPlayerNum].score = 0;
+  }
   // Levels that open with a walk-to-the-pipe intro above ground
   // (1-2, 2-2, 4-2, 7-2): a cheat jump goes straight to the start
   // of the level proper (underground/underwater), not the pipe.

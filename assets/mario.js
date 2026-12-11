@@ -165,15 +165,25 @@ function gameViewHeight() {
 // for touch controls.
 function layoutGameView() {
   if(!window.viewPixelWidth || !window.viewPixelHeight) return;
+  // On touch devices reserve a strip below the playfield for the
+  // touch controls (D-pad, SELECT/PAUSE/FULL, action buttons), so
+  // the buttons never overlap the field or cover the HUD. The
+  // strip matches the control sizes in mario.css.
+  var touch = document.body && document.body.classList &&
+              document.body.classList.contains("touch"),
+      landscape = window.innerWidth > window.innerHeight,
+      strip = touch ? (landscape ? 148 : 212) : 0,
+      availHeight = Math.max(120, window.innerHeight - strip);
   var scale = Math.min(window.innerWidth / viewPixelWidth,
-                       window.innerHeight / viewPixelHeight);
+                       availHeight / viewPixelHeight);
   if(scale > 2) scale = 2;
   if(!(scale > 0)) scale = 1;
   window.viewScale = scale;
   window.viewScaleX = scale;
   window.viewScaleY = scale;
   window.viewOffsetX = Math.max(0, (window.innerWidth - viewPixelWidth * scale) / 2);
-  window.viewOffsetY = Math.max(0, (window.innerHeight - viewPixelHeight * scale) / 2);
+  window.viewOffsetY = touch ? 0 :
+    Math.max(0, (window.innerHeight - viewPixelHeight * scale) / 2);
   if(window.innerHeight > viewPixelHeight * scale * 1.8)
     window.viewOffsetY = 0;
   if(window.canvas) {
@@ -373,8 +383,12 @@ function resetGameState(nocount) {
   AudioPlayer.pause();
 }
 
-function scrollWindow(x, y) {
+function scrollWindow(x, y, allowBack) {
   x = x || 0; y = y || 0;
+  // The camera never scrolls back to the left during play, like
+  // the original game. Only an explicit teleport (a respawn onto
+  // safe ground, entering an area, the editor) may move it back.
+  if(x < 0 && !allowBack && !window.playediting) x = 0;
   var xinv = -x, yinv = -y;
   
   gamescreen.left += x; gamescreen.right += x;
@@ -407,7 +421,7 @@ function scrollPlayer(x, y, see) {
   var saveleft = player.left,
       savetop = player.top;
   y = y || 0;
-  scrollWindow(x,y);
+  scrollWindow(x, y, true);
   setLeft(player, saveleft, see);
   setTop(player, savetop + y * unitsize, see);
   QuadsKeeper.updateQuadrants();

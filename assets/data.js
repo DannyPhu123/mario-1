@@ -90,7 +90,14 @@ function updateDataTime(me) {
 
 // Updates a typical DataObject to its value
 function updateDataElement(me) {
-  var text = me.name + "<br />" + (me.amount == "Infinity" ? "Inf" : me.amount);
+  var amount = me.amount == "Infinity" ? "Inf" : me.amount,
+      text;
+  if(me.name == "COINS") {
+    // Coin icon + two-digit count, like the original HUD.
+    var padded = ("0" + amount).slice(-2);
+    text = me.name + "<br /><span class=\"coin-icon\"></span>x" + padded;
+  }
+  else text = me.name + "<br />" + amount;
   me.element.innerHTML = text;
   /*if(text.length > 14) me.element.style.width = "490px";
   else */me.element.style.width = "";

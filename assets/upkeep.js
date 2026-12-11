@@ -108,6 +108,7 @@ function enforceAlwaysFireFlower() {
      classes.indexOf(" small ") >= 0 ||
      classes.indexOf(" fiery ") < 0 ||
      (player.height < 16 && !player.crouching) ||
+     !player.canvas || player.canvas.height !== 16 * unitsize ||
      player.shrooming) {
     if(player.shrooming) {
       // Finish a grow animation instantly: its intermediate
@@ -122,6 +123,12 @@ function enforceAlwaysFireFlower() {
     data.playerpower = 3;
     playerGetsBig(player, true);
     playerGetsFire(player, true);
+    // Full-height canvas too: a stale 8-unit canvas drew fire
+    // Mario a tile shorter after a respawn.
+    if(!player.canvas || player.canvas.height !== 16 * unitsize) {
+      updateSize(player);
+      player.spriteKey = null;
+    }
     if(player.crouching) {
       // Keep the low crouch collision box; only the pose changes.
       player.height = 11;
@@ -407,10 +414,13 @@ function maintainPlayer(update) {
         player.xvel = min(0, player.xvel);
     }
   }
-  // Player is moving to the left
-  else if(player.left < 0) {
-    // Stop Player from going to the left.
-    player.xvel = max(0, player.xvel);
+  // The camera never scrolls back (see scrollWindow): Mario is
+  // stopped at the left edge of the screen, like the original
+  // game, instead of creeping back past it frame by frame.
+  if(player.left < 0 && !map.shifting && !player.piping &&
+     !player.dead && !player.dying) {
+    setLeft(player, 0);
+    if(player.xvel < 0) player.xvel = 0;
   }
   
   // Player is hitting something (stop jumping)

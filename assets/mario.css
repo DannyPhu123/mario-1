@@ -386,10 +386,10 @@ body.touch #touch-controls { display: block; }
  * change direction without lifting (see touch.js). */
 #dpad {
   position: fixed;
-  left: 12px;
-  bottom: 12px;
-  width: 176px;
-  height: 176px;
+  left: 10px;
+  bottom: max(env(safe-area-inset-bottom, 0px), 12px);
+  width: 152px;
+  height: 152px;
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.45);
   border: 2px solid rgba(255, 255, 255, 0.7);
@@ -414,54 +414,58 @@ body.touch #touch-controls { display: block; }
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 68px;
-  height: 68px;
-  margin: -34px 0 0 -34px;
+  width: 60px;
+  height: 60px;
+  margin: -30px 0 0 -30px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.28);
   border: 2px solid rgba(255, 255, 255, 0.8);
   pointer-events: none;
 }
-/* SELECT / PAUSE: a compact row at the top center, under the HUD
- * and clear of the FULL button (top right), the D-pad (bottom left)
- * and the action buttons (bottom right). It floats over open sky. */
+/* SELECT / PAUSE / FULL live in the reserved strip below the
+ * playfield (see layoutGameView in mario.js), centred between the
+ * D-pad and the action buttons. They used to sit at the top centre
+ * and covered the WORLD number in the HUD. */
 #system-buttons {
   position: fixed;
-  top: 56px;
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: max(env(safe-area-inset-bottom, 0px), 12px);
+  /* In the gap between the D-pad and the action buttons on a
+   * portrait phone (620px virtual width): no button overlaps
+   * another button or the playfield. */
+  left: 172px;
   display: flex;
-  gap: 10px;
+  flex-direction: column;
+  gap: 8px;
   align-items: center;
 }
 #system-buttons button {
-  width: 112px;
-  height: 56px;
-  border-radius: 16px;
+  width: 96px;
+  height: 44px;
+  border-radius: 14px;
   font-size: 12px;
   line-height: 1.3;
   background: rgba(0, 0, 0, 0.55);
 }
 #action-buttons {
   position: fixed;
-  right: 12px;
-  bottom: 12px;
+  right: 10px;
+  bottom: max(env(safe-area-inset-bottom, 0px), 12px);
   display: flex;
-  gap: 8px;
+  gap: 6px;
   align-items: flex-end;
 }
 #action-buttons button {
-  width: 84px;
-  height: 84px;
+  width: 72px;
+  height: 72px;
   border-radius: 50%;
-  font-size: 12px;
+  font-size: 11px;
   line-height: 1.4;
   padding: 0 4px;
 }
 #action-buttons #btn-jump {
-  width: 96px;
-  height: 96px;
-  font-size: 14px;
+  width: 84px;
+  height: 84px;
+  font-size: 13px;
   background: rgba(220, 60, 60, 0.55);
   border-color: rgba(255, 255, 255, 0.85);
 }
@@ -473,18 +477,59 @@ body.touch #touch-controls { display: block; }
   color: #000;
   border-color: #fff;
 }
-/* Fullscreen / rotate button: sits under the HUD at the top right,
- * clear of the D-pad and the action buttons. */
-#btn-full {
-  position: fixed;
-  top: 44px;
-  right: 10px;
-  width: 56px;
-  height: 40px;
-  border-radius: 10px;
-  font-size: 10px;
-  line-height: 1.3;
-  background: rgba(0, 0, 0, 0.45);
+/* Landscape phones: the reserved strip is shorter, so the
+ * controls shrink to fit inside it and SELECT/PAUSE/FULL sit in
+ * one row between the smaller D-pad and action buttons. Nothing
+ * overlaps the playfield or the HUD in either orientation. */
+@media (orientation: landscape) {
+  #dpad {
+    width: 124px;
+    height: 124px;
+    left: 10px;
+    bottom: max(env(safe-area-inset-bottom, 0px), 10px);
+  }
+  #dpad-stick {
+    width: 50px;
+    height: 50px;
+    margin: -25px 0 0 -25px;
+  }
+  #action-buttons {
+    right: 10px;
+    bottom: max(env(safe-area-inset-bottom, 0px), 10px);
+  }
+  #action-buttons button {
+    width: 64px;
+    height: 64px;
+    font-size: 10px;
+  }
+  #action-buttons #btn-jump {
+    width: 76px;
+    height: 76px;
+    font-size: 12px;
+  }
+  #system-buttons {
+    flex-direction: row;
+    gap: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  #system-buttons button {
+    width: 96px;
+    height: 44px;
+    font-size: 11px;
+  }
+}
+/* Coin icon in the HUD, before the coin count. */
+.coin-icon {
+  display: inline-block;
+  width: 13px;
+  height: 17px;
+  margin-right: 6px;
+  vertical-align: -2px;
+  border: 2px solid #000;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, #ffe98a 0 34%, #f8c800 38% 72%, #c88a00 100%);
+  box-shadow: inset 0 0 0 2px rgba(200, 120, 0, 0.65);
 }
 
 /* Start menu (1/2 player choice), shown over the start of World 1-1
