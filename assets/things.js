@@ -1423,7 +1423,16 @@ function placePlayer(xloc, yloc) {
 
 
   var adder = addThing(player, xloc || unitsizet16, yloc || (map.floor - player.height) * unitsize);
-  if(data.playerpower >= 2) {
+  // CHEAT: Always Fire Flower — enter every level already in fire
+  // form, even if the saved power was small (cheat jump from the
+  // title menu starts a fresh game at power 1).
+  if(window.cheats && window.cheats.fire) {
+    data.playerpower = 3;
+    player.power = 3;
+    playerGetsBig(player, true);
+    playerGetsFire(player, true);
+  }
+  else if(data.playerpower >= 2) {
     playerGetsBig(player, true);
     if(data.playerpower == 3) playerGetsFire(player, true);
   }
@@ -1482,6 +1491,16 @@ function playerShroom(me) {
   AudioPlayer.play("Powerup");
   score(me, 1000, true);
   if(me.power == 3) return;
+  // CHEAT: Always Fire Flower — no grow animation (its middle
+  // sprites are briefly small); stay in full fire form.
+  if(window.cheats && window.cheats.fire) {
+    me.power = 3;
+    data.playerpower = 3;
+    playerGetsBig(me, true);
+    playerGetsFire(me, true);
+    storePlayerStats();
+    return;
+  }
   me.shrooming = true;
   (++me.power == 2 ? playerGetsBig : playerGetsFire)(me);
   storePlayerStats();
@@ -1617,7 +1636,11 @@ function movePlayer(me) {
     // eases him to a stop, like the original game — he does not stop
     // dead, and he can crouch-slide while the run key is still held.
     me.crouching = true;
-    addClass(me, "crouching");
+    // CHEAT: Always Fire Flower — keep the full-height standing
+    // fiery sprite while crouching (the low collision box below
+    // still applies, so sliding/pipes/crouch-cheat work as usual).
+    if(!(window.cheats && window.cheats.fire))
+      addClass(me, "crouching");
     if(me.power != 1) {
       me.height = 11;
       me.tolyold = me.toly;

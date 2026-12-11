@@ -90,21 +90,48 @@ function upkeep() {
 // CHEAT: always fire flower. Fire Mario keeps his full height and
 // fiery sprite for as long as the cheat is on: power, body height,
 // sprite height and the small/fiery classes are all held at fire
-// form. Crouching is a pose, not a shrink, so a crouched Mario
-// (height 11, sprite still 16) is left crouched.
+// form, at every render (refillCanvas calls this first), so no
+// single frame can show him shrunk — not the grow/shrink
+// animations, not entering a level, and not the crouch pose.
+// Crouching still lowers his collision box (he can slide under
+// blocks and enter pipes, and the crouch cheat still reads the
+// held key), but the standing fiery sprite is drawn at full
+// height with its feet on the ground instead of the short
+// crouching sprite.
 function enforceAlwaysFireFlower() {
   if(!(window.cheats && window.cheats.fire && window.player &&
-       player.alive && !player.dead && !player.dying && !player.shrooming))
+       player.alive && !player.dead && !player.dying))
     return;
-  var classes = " " + (player.className || "") + " ";
+  var classes = " " + (player.className || "") + " ",
+      crouchPose = classes.indexOf(" crouching ") >= 0;
   if(player.power != 3 || player.spriteheight < 16 ||
      classes.indexOf(" small ") >= 0 ||
      classes.indexOf(" fiery ") < 0 ||
-     (player.height < 16 && !player.crouching)) {
+     (player.height < 16 && !player.crouching) ||
+     player.shrooming) {
+    if(player.shrooming) {
+      // Finish a grow animation instantly: its intermediate
+      // sprites are the briefly-small Mario testers reported.
+      player.shrooming = false;
+      removeClasses(player, "shrooming shrooming1 shrooming2 shrooming3");
+      if(window.TimeHandler && TimeHandler.clearClassCycle)
+        TimeHandler.clearClassCycle(player, "shrooming");
+      if(!player.movement) thingRetrieveVelocity(player);
+    }
     player.power = 3;
     data.playerpower = 3;
     playerGetsBig(player, true);
     playerGetsFire(player, true);
+    if(player.crouching) {
+      // Keep the low crouch collision box; only the pose changes.
+      player.height = 11;
+      updateBottom(player, 0);
+      updateSize(player);
+    }
+    setThingSprite(player);
+  }
+  else if(crouchPose) {
+    removeClass(player, "crouching");
     setThingSprite(player);
   }
 }

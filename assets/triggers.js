@@ -580,6 +580,13 @@ function ensureCheatPanel() {
     if(key) {
       window.cheats[key] = !window.cheats[key];
       updateCheatPanel();
+      // Turning Always Fire Flower on raises Mario to fire form
+      // right away, even behind the panel.
+      if(key == "fire" && window.cheats.fire &&
+         window.enforceAlwaysFireFlower) {
+        enforceAlwaysFireFlower();
+        if(window.refillCanvas && window.area) refillCanvas();
+      }
       try { AudioPlayer.play("Coin"); } catch(e) {}
     }
     else if(level) {

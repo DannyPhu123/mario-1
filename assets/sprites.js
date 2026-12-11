@@ -420,6 +420,10 @@ function refillThingCanvases(thing, parsed) {
 
 // This is called every upkeep to refill the main canvas
 function refillCanvas() {
+  // Always Fire Flower cheat: hold fire form before every render,
+  // including renders outside upkeep (level entry, respawn,
+  // resize, menu), so Mario never flashes small for one frame.
+  if(window.enforceAlwaysFireFlower) enforceAlwaysFireFlower();
   var canvas = window.canvas,
       context = window.context,
       things, thing, left, top, i;
