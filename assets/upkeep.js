@@ -11,8 +11,9 @@ var upkeepLast = 0,
     upkeepAcc = 0;
 
 function upkeep() {
-  if(window.paused) { upkeepLast = 0; upkeepAcc = 0; return; }
+  if(window.paused) { upkeepLast = 0; upkeepAcc = 0; window.nextupk = null; return; }
   window.nextupk = setTimeout(upkeep, timer);
+  window.nextupkIsTimeout = true;
 
   var nowMs = (window.performance && performance.now) ? performance.now() : Date.now(),
       elapsed = upkeepLast ? nowMs - upkeepLast : 0;
@@ -35,7 +36,9 @@ function upkeep() {
   // respawn handed him a fresh keys object mid-hold.
   if(window.player && player.alive && !player.dead && player.keys && !player.keys.crouch) {
     if(window.sprint_held || window.autofire) player.keys.sprint = 1;
-    if(window.autofire && player.power == 3) {
+    if(window.autofire && player.power == 3 && !window.menuOpen &&
+       !(window.cheatPanelOpen && cheatPanelOpen()) &&
+       !(window.pausePanelOpen && pausePanelOpen())) {
       window.autofire_cool -= steps;
       if(window.autofire_cool <= 0) {
         player.fire();
@@ -46,7 +49,8 @@ function upkeep() {
 
   // CHEAT: always fire flower — Mario is kept in fire form (power 3)
   // for as long as the cheat is on, even after a hit powers him down.
-  if(window.cheats && window.cheats.fire && window.player && player.alive && !player.dead && !player.dying && !player.shrooming && player.power != 3) {
+  if(window.cheats && window.cheats.fire && window.player && player.alive && !player.dead && !player.dying && !player.shrooming &&
+     (player.power != 3 || (player.height < 16 && !player.crouching))) {
     player.power = 3;
     data.playerpower = 3;
     playerGetsBig(player, true);
@@ -137,7 +141,15 @@ function adjustFPS(elapsed) {
 
 function pause(big) {
   if(paused && !window.nextupk) return;
-  cancelAnimationFrame(nextupk);
+  // Cancel whichever scheduler upkeep is waiting on. This used to
+  // only cancelAnimationFrame(), but upkeep reschedules itself with
+  // setTimeout(), so a "paused" game could keep running (and Auto
+  // Fire kept scoring) behind the pause/cheat panels.
+  if(window.nextupk) {
+    if(window.nextupkIsTimeout) clearTimeout(window.nextupk);
+    else cancelAnimationFrame(window.nextupk);
+    window.nextupk = null;
+  }
   upkeepLast = 0;
   upkeepAcc = 0;
   AudioPlayer.pause();
@@ -148,6 +160,7 @@ function pause(big) {
 function unpause() {
   if(!paused) return;
   window.nextupk = requestAnimationFrame(upkeep);
+  window.nextupkIsTimeout = false;
   paused = false;
   AudioPlayer.resume();
 }
@@ -180,7 +193,7 @@ function maintainCharacters(update) {
       // cannons, the other hovers relative to the player.
       margin = unitsizet32,
       viewLeft = -margin,
-      viewRight = innerWidth + margin,
+      viewRight = gameViewWidth() + margin,
       character, i;
   for(i = 0; i < characters.length; ++i) {
     character = characters[i];
@@ -320,7 +333,8 @@ function maintainTexts() {
   for(i = texts.length - 1; i >= 0; --i) {
     me = texts[i];
     element = me.element || me;
-    if(me.xvel) elementShiftLeft(element, me.xvel);
-    if(me.yvel) elementShiftTop(element, me.yvel);
+    if(me.xvel) element.left = (element.left || 0) + me.xvel;
+    if(me.yvel) element.top = (element.top || 0) + me.yvel;
+    if(me.xvel || me.yvel) positionTextElement(element);
   }
 }

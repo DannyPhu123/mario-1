@@ -126,13 +126,10 @@ function addText(html, left, top) {
   var element = createElement("div", {innerHTML: html, className: "text",
     left: left,
     top: top,
-    onclick: body.onclick || canvas.onclick, 
-    style: {
-      marginLeft: left + "px",
-      marginTop: top + "px"
-    }});
+    onclick: body.onclick || canvas.onclick});
   body.appendChild(element);
   texts.push(element);
+  if(window.positionTextElement) positionTextElement(element);
   return element;
 }
 // Called by funcSpawner placed by pushPreText
@@ -224,7 +221,24 @@ function FireBall(me, moveleft) {
   TimeHandler.addSpriteCycle(me, ["one", "two", "three", "four"], 4);
 }
 function fireEnemy(enemy, me) {
-  if(!me.alive || me.emerging || enemy.height <= unitsize) return;
+  // Only a real, living enemy can be shot and scored. A flipped
+  // corpse stays in the character list while it falls (alive=true,
+  // dead=true), and Auto Fire used to hit it again and again,
+  // scoring every time and resetting its removal timer.
+  if(!me.alive || me.emerging || !enemy.alive || enemy.dead ||
+     enemy.height <= unitsize) return;
+  if(window.paused || window.menuOpen ||
+     (window.cheatPanelOpen && cheatPanelOpen()) ||
+     (window.pausePanelOpen && pausePanelOpen())) return;
+  // A shell is destroyed by a fireball (no extra points), so it can
+  // never sit there, respawn into a Koopa, and be farmed by Auto
+  // Fire over and over.
+  if(enemy.type == "shell") {
+    AudioPlayer.playLocal("Kick", me.right);
+    killFlip(enemy);
+    me.death(me);
+    return;
+  }
   if(enemy.nofire) {
     if(enemy.nofire > 1) return me.death(me);
     return;
@@ -413,7 +427,7 @@ function hitShell(one, two) {
     default:
       switch(one.group) {
         case "enemy":
-          if(two.xvel) {
+          if(two.xvel && !one.dead) {
             // If the shell is moving, kill the enemy
             if(one.type.split(" ")[0] == "koopa") {
               // If the enemy is a koopa, make it a shell
@@ -493,7 +507,7 @@ function Goomba(me) {
 }
 // Big: true if it should skip squash (fire, shell, etc)
 function killGoomba(me, big) {
-  if(!me.alive) return;
+  if(!me.alive || me.dead) return;
   if(!big) {
     var squash = new Thing(DeadGoomba);
     addThing(squash, me.left, me.bottom - squash.height * unitsize);
@@ -553,7 +567,7 @@ function Koopa(me, smart, fly) {
 }
 // Big: true if it should skip shell (fire, shell, etc)
 function killKoopa(me, big) {
-  if(!me.alive) return;
+  if(!me.alive || me.dead) return;
   var spawn;
   if((big && big != 2) || me.winged) spawn = new Thing(Koopa, me.smart);
   else spawn = new Thing(Shell, me.smart);
@@ -767,7 +781,7 @@ function throwHammer(me, count) {
   if(!characterIsAlive(me) || me.nothrow || me.right < -unitsizet32) return;
   // Off-screen to the right: wait until he is near the screen instead
   // of spawning hammers nobody can see.
-  if(me.left > innerWidth + unitsizet32) {
+  if(me.left > gameViewWidth() + unitsizet32) {
     TimeHandler.addEvent(throwHammer, 70, me, 7);
     return;
   }
@@ -832,7 +846,7 @@ function moveCannonInit(me) {
       // interval otherwise keeps spawning invisible Bullet Bills at
       // stale coordinates for the rest of the level.
       if(me.right < QuadsKeeper.getDelX()) return true;
-      if(me.left > innerWidth + unitsizet32 || me.right < -unitsizet32)
+      if(me.left > gameViewWidth() + unitsizet32 || me.right < -unitsizet32)
         return; // too far off-screen to matter yet
       if(player.right > me.left - unitsizet8 && player.left < me.right + unitsizet8)
         return; // don't fire if Player is too close
@@ -920,6 +934,7 @@ function bowserFires(me) {
 }
 // This is for when Fiery Player kills bowser - the normal one is CastleAxeKillsBowser
 function killBowser(me, big) {
+  if(me.dead) return;
   if(big) {
     me.nofall = false;
     return killFlip(me);
@@ -1163,6 +1178,7 @@ function throwSpiny(me) {
   }, 21, me);
 }
 function killLakitu(me) {
+  if(me.dead) return;
   delete me.noscroll;
   killFlip(me);
 }
@@ -1216,7 +1232,7 @@ function Beetle(me) {
 }
 // Big: true if it should skip shell (fire, shell, etc)
 function killBeetle(me, big) {
-  if(!me.alive) return;
+  if(!me.alive || me.dead) return;
   var spawn;
   if(big && big != 2) spawn = new Thing(Koopa, me.smart);
   else spawn = new Thing(BeetleShell, me.smart);
@@ -1457,6 +1473,11 @@ function playerGetsSmall(me) {
   addClass(player, "paddling");
   // Step two (t+21)
   TimeHandler.addEvent(function(player) {
+    // The Always Fire Flower cheat (or a fresh power-up) may have
+    // restored Mario's power before this shrink step fires; shrinking
+    // him anyway left a fire Mario with a small body, spawning
+    // fireballs inside the floor.
+    if(player.power > 1) return;
     removeClass(player, "large");
     setPlayerSizeSmall(player);
     setBottom(player, bottom - unitsize);
@@ -1743,7 +1764,11 @@ function playerFires() {
   addClass(player, "firing");
   var ball = new Thing(FireBall, player.moveleft, true);
   ball.yvel = unitsize
-  addThing(ball, player.right + unitsized4, player.top + unitsizet8);
+  // Keep the ball above Mario's feet: crouching (or any short pose)
+  // would otherwise spawn it inside the floor, where it explodes
+  // instantly instead of travelling.
+  addThing(ball, player.right + unitsized4,
+    Math.min(player.top + unitsizet8, player.bottom - unitsizet4));
   if(player.moveleft) setRight(ball, player.left - unitsized4, true);
   ball.animate(ball);
   ball.ondelete = fireDeleted;
@@ -2324,7 +2349,7 @@ function castleBlockEvent(me) {
   me.midy = me.top;// + me.height * unitsize / 2;
   me.counter = 0;
   me.angle += me.dt
-  if(me.left > innerWidth + unitsizet32 || me.right < -unitsizet32) return;
+  if(me.left > gameViewWidth() + unitsizet32 || me.right < -unitsizet32) return;
   // Skip i=0 because it doesn't move
   for(var i = 1; i < me.balls.length; ++i) {
     setMidX(me.balls[i], me.midx + (i) * unitsizet4 * Math.cos(me.angle * Math.PI), true);
@@ -2511,7 +2536,7 @@ function movePlatformNorm(me) {
   if(me == player.resting && me.alive) {
     setBottom(player, me.top);
     shiftHoriz(player, me.xvel);
-    if(player.right > innerWidth) setRight(player, innerWidth);
+    if(player.right > gameViewWidth()) setRight(player, gameViewWidth());
   }
 }
 function detachPlayer(me) {
@@ -2614,6 +2639,7 @@ function FlagCollision(me, detector) {
       flagbot = false,
       scoreheight = (detector.stone.top - me.bottom) / unitsize,
       down = setInterval(function() {
+        if(window.paused) return;
         // Move player until he hits the bottom, at which point mebot = true
         if(!mebot) {
           if(me.bottom >= detector.stone.top) {
@@ -2698,6 +2724,9 @@ function endLevelPoints(me, detector) {
   // Count down the points (x50)
   var tickcount = 0;
   var points = setInterval(function() {
+    if(window.paused || window.menuOpen ||
+       (window.cheatPanelOpen && cheatPanelOpen()) ||
+       (window.pausePanelOpen && pausePanelOpen())) return;
     // 50 for each time unit — the total bonus is unchanged. Two
     // phone fixes, though: the countdown steps faster when a lot of
     // time is left (at 999 seconds the old one-per-tick crawl took
@@ -2769,7 +2798,11 @@ function Firework(me, num) {
     TimeHandler.addEvent(function(me) { killNormal(me); }, 21, me);
   }
   setCharacter(me, "firework");
-  score(me, 500);
+  // Only the end-of-level fireworks score. A fireball bursting on a
+  // wall or the floor also creates a Firework (num undefined); scoring
+  // those made Auto Fire farm +500 per explosion without killing
+  // anything.
+  if(num) score(me, 500);
 }
 
 function Coral(me, height) {

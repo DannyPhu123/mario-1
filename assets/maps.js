@@ -110,7 +110,7 @@ function PreThing(xloc, yloc, type) {
 
 /* Map Setting */
 // Resets the board and starts
-function setMap(one, two) {
+function setMap(one, two, startLoc) {
   if(!gameon) return;
   
   // Unless it's ok to, kill the editor
@@ -157,8 +157,9 @@ function setMap(one, two) {
   if(window.player && player.power) storePlayerStats();
   if(window.data) data.scoreold = data.score.amount;
   
-  // Actual resetting is done in shiftToLocation
-  shiftToLocation(0);
+  // Actual resetting is done in shiftToLocation. startLoc is only
+  // used by the cheat level select to skip a walk-to-pipe intro.
+  shiftToLocation(startLoc || 0);
 }
 
 // For ease of transfer
@@ -1155,32 +1156,10 @@ function World11(map) {
     new Area("Overworld", function() {
       setLocationGeneration(0);
       
-      var greeter = "";
-      greeter += "<div style='width:350px;max-height:189px;background-color:#d64d00;border-radius:7px;box-shadow:3px 3px #efb28b inset, -3px -3px black inset;";
-      greeter += "background-image: url(\"Theme/Greeting.gif\"), url(\"Theme/Greeting.gif\"), url(\"Theme/Greeting.gif\"), url(\"Theme/Greeting.gif\");";
-      greeter += "background-repeat: no-repeat;";
-      greeter += "background-position: 7px 7px, 336px 7px, 7px 168px, 336px 168px";
-      greeter += "'>";
-      greeter += "  <p style='text-align:left;padding:7px 0 11px 11px;color:#ffcccc;font-family: Super Plumber Bros;font-size:77px;text-shadow:3px 8px black'>";
-      greeter += "    <span style='font-size:81px;line-height:96px'>MARIO 1</span>";
-      greeter += "  </p>";
-      greeter += "</div>";
-      greeter += "<div id='boo' style='text-align:right;color:#ffcccc;margin-top:-7px;width:350px;height:35px;'>&copy; 2026 TRAN DIEN PHU</div>";
-      greeter += "<p id='explanation' style='text-align:center;<!--/*text-shadow:2px 2px 1px black;*/-->margin-left:7px;'>";
-      greeter += "  Move: Arrows/WASD";
-      greeter += "  <br>";
-      greeter += "  Fire/Sprint: F";
-      greeter += "  <br>";
-      greeter += "  Auto Fire: C";
-      greeter += "  <br>";
-      greeter += "  Pause: P/Esc &nbsp; Mute: M";
-      greeter += "  <br>";
-      greeter += "  Honey - Muse Virtual Assistant";
-      // greeter += "  <br>";
-      // greeter += "  TOP- " + (localStorage.highscore || "000000");
-      greeter += "</p>";
-      pushPreText(greeter, 20, 91);
-      
+      // No title/instructions box inside the level: it used to
+      // spawn over the start of 1-1, stay visible during play and
+      // clip at the left edge while scrolling. The title, controls
+      // and credits live on the start menu instead (triggers.js).
       pushPrePattern("backreg", 0, 0, 5);
       pushPreFloor(0, 0, 69);
       

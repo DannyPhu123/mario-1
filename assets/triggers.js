@@ -124,10 +124,13 @@ function Controls(pipes, gamepadPipes) {
     autofire: function(keys) {
       toggleAutoFire(true);
     },
-    // Pause (shows the pause panel: RESUME / CHEAT)
+    // Pause (shows the pause panel: RESUME / CHEAT). It is a toggle:
+    // pressing P/Esc again resumes. Releasing the key must NOT
+    // resume — that used to unpause the game behind the pause/cheat
+    // panels as soon as the player let go of P, so Auto Fire kept
+    // playing and scoring while the panel was open.
     pause: function(keys) {
-      if(!paused && !(window.editing && !editor.playing))
-        setTimeout(function() { pause(true); showPausePanel(); }, 140);
+      handlePauseKey();
     },
     // Mute / Unmute
     mute: function(keys) {
@@ -181,11 +184,8 @@ function Controls(pipes, gamepadPipes) {
     autofire: function(keys) {
       window.autofire_pressed = false;
     },
-    // Pause (if held down)
-    pause: function(keys) {
-      hidePausePanel();
-      unpause(true);
-    },
+    // Pause release: nothing to undo (pause is a toggle, above).
+    pause: function(keys) {},
   }
 
   var tag, codes, code, i;
@@ -208,11 +208,17 @@ function Controls(pipes, gamepadPipes) {
 function ControlsPipe(name, strict) {
   var responses = controls[name];
   return function(event) {
-    if((strict && ((player && player.dead) || window.paused)) || window.nokeys) return;
-
     // Allow this to be used as keyup(37) or keyup({which: 37})
     if(typeof(event) != "number" || event.which || event.control)
       event = event.which || event.control;
+
+    // The pause key toggles even while paused (to resume, or to
+    // close the cheat panel); every other key stays blocked.
+    if(name == "keydown" && (event == 80 || event == 27 || event == "START_FORWARD")) {
+      if(!window.menuOpen) handlePauseKey();
+      return;
+    }
+    if((strict && ((player && player.dead) || window.paused)) || window.nokeys) return;
 
     // If there is a known response to this character code, do it
     if(responses[event])
@@ -232,6 +238,8 @@ function keydown(event) {
     menuKeyDown(mcode);
     return;
   }
+  var code = (typeof(event) === "object" || event.which) ? event.which : event;
+  if(code == 80 || code == 27) { handlePauseKey(); return; }
   if((player && player.dead) || window.paused || window.nokeys) return;
   var responses = controls["keydown"];
   // Allow this to be used as keyup(37) or keyup({which: 37})
@@ -348,7 +356,10 @@ function ensureMenuElement() {
     '<div class="menu-option" id="menu-opt-1">1 PLAYER GAME</div>' +
     '<div class="menu-option" id="menu-opt-2">2 PLAYER GAME</div>' +
     '<div class="menu-option" id="menu-opt-3">CHEAT</div>' +
-    '<div class="menu-hint">SELECT: CHOOSE<br />PAUSE OR JUMP: START</div>';
+    '<div class="menu-hint">SELECT: CHOOSE<br />PAUSE OR JUMP: START<br />' +
+    'MOVE: ARROWS / WASD<br />FIRE/SPRINT: F &middot; AUTO FIRE: C<br />' +
+    'PAUSE: P/ESC &middot; MUTE: M<br />&copy; 2026 TRAN DIEN PHU<br />' +
+    'HONEY - MUSE VIRTUAL ASSISTANT</div>';
   document.body.appendChild(el);
   return el;
 }
@@ -399,7 +410,10 @@ function menuConfirm() {
 // Keys that reach the global keydown() while the menu is open
 // (touch buttons and keys forwarded by the host page land here).
 function menuKeyDown(code) {
-  if(cheatPanelOpen()) return;
+  if(cheatPanelOpen()) {
+    if(code == 80 || code == 27) closeCheatMenu();
+    return;
+  }
   if(code == 16 || code == 38 || code == 40) menuToggleChoice();
   else if(code == 13 || code == 32 || code == 80) menuConfirm();
 }
@@ -409,7 +423,11 @@ function menuKeyDown(code) {
 window.addEventListener("keydown", function(event) {
   if(!window.menuOpen) return;
   var code = event.keyCode || event.which;
-  if(code == 16 || code == 38 || code == 40) menuToggleChoice();
+  if(cheatPanelOpen()) {
+    if(code != 80 && code != 27) return;
+    closeCheatMenu();
+  }
+  else if(code == 16 || code == 38 || code == 40) menuToggleChoice();
   else if(code == 13 || code == 32 || code == 80) menuConfirm();
   else return;
   if(event.preventDefault) event.preventDefault();
@@ -480,14 +498,30 @@ function pressSelect() {
   if(!window.twoPlayerMode && window.player && !window.paused) toggleLuigi();
 }
 
-// PAUSE button: starts the game from the start menu; during play it
-// pauses and resumes, exactly like tapping the P key. While the
-// cheat menu is open, PAUSE closes it instead.
+// PAUSE button / P / Esc: starts the game from the start menu;
+// during play it pauses and shows the panel, pressing it again
+// resumes. While the cheat menu is open, PAUSE closes it instead.
+// The game stays fully paused the whole time a panel is open.
 function pressPause() {
+  handlePauseKey();
+}
+function handlePauseKey() {
   if(window.menuOpen) { menuConfirm(); return; }
   if(cheatPanelOpen()) { closeCheatMenu(); return; }
-  if(window.paused) keyup(80);
-  else keydown(80);
+  if(window.editing && !editor.playing) return;
+  if(window.paused) {
+    // Only resume from the player's own pause panel; internal
+    // pauses (start menu, turn splash, level loads) are not ours
+    // to cancel.
+    if(pausePanelOpen()) { hidePausePanel(); unpause(); }
+    return;
+  }
+  pause(true);
+  showPausePanel();
+}
+function pausePanelOpen() {
+  var el = document.getElementById("pause-panel");
+  return !!(el && el.style.display == "block");
 }
 
 /*
@@ -527,9 +561,9 @@ function ensureCheatPanel() {
   el.id = "cheat-panel";
   var html = '<div class="cheat-title">CHEAT</div>';
   for(var i = 0; i < CHEAT_ROWS.length; i++)
-    html += '<div class="cheat-row" data-cheat="' + CHEAT_ROWS[i][0] + '">' +
+    html += '<button type="button" class="cheat-row" data-cheat="' + CHEAT_ROWS[i][0] + '">' +
       '<span class="cheat-name">' + CHEAT_ROWS[i][1] + '</span>' +
-      '<span class="cheat-state">OFF</span></div>';
+      '<span class="cheat-state">OFF</span></button>';
   html += '<div class="cheat-subtitle">GO TO LEVEL</div><div class="cheat-levels">';
   for(var w = 1; w <= 8; w++)
     for(var l = 1; l <= 4; l++)
@@ -572,6 +606,8 @@ function updateCheatPanel() {
 
 function openCheatMenu(from) {
   window.cheatReturn = from || "game";
+  // The game is fully stopped while the cheat panel is open.
+  if(window.pause) pause();
   var el = ensureCheatPanel();
   updateCheatPanel();
   el.style.display = "block";
@@ -600,7 +636,11 @@ function cheatGoToLevel(w, l) {
   }
   if(window.twoPlayerMode && window.playerSlots)
     window.playerSlots[window.currentPlayerNum].map = [w, l];
-  setMap(w, l);
+  // Levels that open with a walk-to-the-pipe intro above ground
+  // (1-2, 2-2, 4-2, 7-2): a cheat jump goes straight to the start
+  // of the level proper (underground/underwater), not the pipe.
+  var startLoc = (l == 2 && (w == 1 || w == 2 || w == 4 || w == 7)) ? 1 : 0;
+  setMap(w, l, startLoc);
   if(window.paused) unpause();
 }
 
@@ -620,7 +660,7 @@ function ensurePausePanel() {
     '<button type="button" class="pause-btn" data-act="cheat">CHEAT</button>';
   el.addEventListener("click", function(event) {
     var act = event.target.getAttribute && event.target.getAttribute("data-act");
-    if(act == "resume") { hidePausePanel(); keyup(80); }
+    if(act == "resume") { hidePausePanel(); unpause(); }
     else if(act == "cheat") { hidePausePanel(); openCheatMenu("pause"); }
   });
   document.body.appendChild(el);
@@ -645,8 +685,8 @@ function contextmenu(event) {
 function mousedown(event) {
   // Right click
   if(event.which == 3) {
-    if(paused) unpause();
-    else if((!window.editor) || (!editing && !editor.playing)) pause(true);
+    if(paused && pausePanelOpen()) { hidePausePanel(); unpause(); }
+    else if(!paused && ((!window.editor) || (!editing && !editor.playing))) { pause(true); showPausePanel(); }
     if(event.preventDefault)
       event.preventDefault()
   }

@@ -231,18 +231,13 @@
   // chrome resized the frame). Keeping the startup zoom keeps every
   // sprite correct in both orientations.
   function resizeGameScreen() {
-    var viewHeight = (typeof gameViewHeight === "function") ? gameViewHeight() : window.innerHeight;
-    if(window.canvas) {
-      window.canvas.width = window.innerWidth;
-      window.canvas.height = viewHeight;
-      // Keep the drawn size in sync with the backing store: on iOS the
-      // URL bar showing/hiding fires resize, and without this the canvas
-      // stretches after the first resize.
-      window.canvas.style.width = window.innerWidth + "px";
-      window.canvas.style.height = viewHeight + "px";
-    }
-    if(window.gamescreen && typeof resetGameScreenPosition === "function")
-      resetGameScreenPosition();
+    // The logical view (and the canvas backing store) never changes
+    // after startup: the sprite library is parsed at the startup
+    // zoom. Resizing/rotating only rescales the canvas uniformly to
+    // fit the new window, so sprites are never stretched and the
+    // floor never floods the screen.
+    if(typeof layoutGameView === "function") layoutGameView();
+    if(window.refillCanvas && window.area) refillCanvas();
   }
   window.addEventListener("resize", resizeGameScreen);
   window.addEventListener("orientationchange", function() {

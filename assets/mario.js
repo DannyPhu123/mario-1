@@ -104,38 +104,98 @@ function resetMeasurements() {
   if(!window.parentwindow) window.parentwindow = false;
 }
 
-// Unitsize is kept as a measure of how much to expand (typically 4)
-// On phone-sized screens the game is zoomed in (unitsize 6) so Mario
-// and the tiles are bigger, instead of the smaller desktop scale.
-// Two limits shape the choice:
-//  - The sprite painter expands sprites pixel-by-pixel by
-//    scale = unitsize / 2, so unitsize must stay EVEN — a fractional
-//    scale (5 -> 2.5) shears every sprite into stripes.
-//  - The floor sits about 96 units below the top of the screen, so a
-//    short (landscape) screen keeps unitsize 4 to keep it in view.
-// Large screens keep the original 4.
+// The play view is a fixed 160x120-unit window (20x15 tiles) on
+// desktop/tablet-sized screens, instead of however wide and tall the
+// browser window happens to be. The old full-window view showed
+// ~30-45 tiles across on a desktop and left the floor pattern
+// filling the whole lower half of the screen (the floor surface sits
+// 104 units down, so a 120-unit view leaves exactly two tiles of
+// ground below it, like the original game). The canvas is then
+// scaled uniformly to fit the window and centered (layoutGameView),
+// so sprites are never stretched. The host page gives portrait
+// phones a 620px-wide virtual window; that view is already
+// ~19x15 tiles, so it is kept as-is with the touch controls below.
+//
+// Unitsize must stay EVEN: the sprite painter expands sprites
+// pixel-by-pixel by scale = unitsize / 2, and a fractional scale
+// shears every sprite into stripes.
 function computeUnitsize() {
   var w = window.innerWidth || 0,
-      h = gameViewHeight();
-  if(w > 1024 && h > 600) return 4;
-  if(Math.min(w / 104, h / 96) >= 5) return 6;
-  return 4;
+      h = window.innerHeight || 0;
+  if(w <= 700) return 4;
+  var fit = Math.min(w / 160, h / 120),
+      unitsize = Math.floor(fit / 2) * 2;
+  if(unitsize < 2) unitsize = 2;
+  if(unitsize > 8) unitsize = 8;
+  return unitsize;
 }
 
-// The height the game lays itself out for. On a portrait phone the
-// frame's window is far taller than the game world (the world is
-// ~104 units tall): laying out for the full window height zoomed the
-// view into a narrow vertical slice — only ~13 tiles wide — and let
-// the repeating floor pattern flood the rest of the screen. So the
-// view height is capped at a landscape-like 3:4 proportion of the
-// width, and the strip below the game view stays black for the touch
-// controls. Landscape phones and desktops are already shorter than
-// the cap, so nothing changes for them.
+// Logical pixel size of the play view, decided once at startup (the
+// sprite library is parsed at the startup unitsize, so the logical
+// view never changes afterwards; resizing only rescales the canvas
+// uniformly, see layoutGameView).
+function computeGameViewSize() {
+  var w = window.innerWidth || 0,
+      h = window.innerHeight || 0;
+  if(w <= 700) {
+    var cap = Math.round(w * 3 / 4);
+    return { width: w, height: (cap >= 400 && h > cap) ? cap : h };
+  }
+  return { width: 160 * unitsize, height: 120 * unitsize };
+}
+function gameViewWidth() {
+  return window.viewPixelWidth || window.innerWidth || 0;
+}
 function gameViewHeight() {
+  if(window.viewPixelHeight) return window.viewPixelHeight;
   var w = window.innerWidth || 0,
       h = window.innerHeight || 0,
       cap = Math.round(w * 3 / 4);
   return (cap >= 400 && h > cap) ? cap : h;
+}
+
+// Fit the logical view into the current window with one uniform
+// scale (never stretched), centered, and move the HUD and any
+// floating texts with it. On a tall portrait phone the view stays
+// at the top and the strip below stays black for touch controls.
+function layoutGameView() {
+  if(!window.viewPixelWidth || !window.viewPixelHeight) return;
+  var scale = Math.min(window.innerWidth / viewPixelWidth,
+                       window.innerHeight / viewPixelHeight);
+  if(scale > 2) scale = 2;
+  if(!(scale > 0)) scale = 1;
+  window.viewScale = scale;
+  window.viewOffsetX = Math.max(0, (window.innerWidth - viewPixelWidth * scale) / 2);
+  window.viewOffsetY = Math.max(0, (window.innerHeight - viewPixelHeight * scale) / 2);
+  if(window.innerHeight > viewPixelHeight * scale * 1.8)
+    window.viewOffsetY = 0;
+  if(window.canvas) {
+    canvas.style.left = viewOffsetX + "px";
+    canvas.style.top = viewOffsetY + "px";
+    canvas.style.width = (viewPixelWidth * scale) + "px";
+    canvas.style.height = (viewPixelHeight * scale) + "px";
+  }
+  if(window.data && data.display) {
+    data.display.style.left = viewOffsetX + "px";
+    data.display.style.top = viewOffsetY + "px";
+    data.display.style.width = viewPixelWidth + "px";
+    data.display.style.transformOrigin = "0 0";
+    data.display.style.transform = "scale(" + scale + ")";
+  }
+  if(window.texts)
+    for(var i = 0; i < texts.length; ++i)
+      positionTextElement(texts[i]);
+}
+
+// A floating text element stores its logical (view) coordinates in
+// .left/.top; its on-screen position follows the view layout.
+function positionTextElement(element) {
+  if(!element || !element.style) return;
+  var scale = window.viewScale || 1;
+  element.style.marginLeft = ((window.viewOffsetX || 0) + (element.left || 0) * scale) + "px";
+  element.style.marginTop = ((window.viewOffsetY || 0) + (element.top || 0) * scale) + "px";
+  element.style.transformOrigin = "0 0";
+  element.style.transform = "scale(" + scale + ")";
 }
 
 function resetUnitsize(num) {
@@ -158,7 +218,13 @@ function resetTimer(num) {
 }
 
 function resetGameScreen() {
+  var size = computeGameViewSize();
+  window.viewPixelWidth = size.width;
+  window.viewPixelHeight = size.height;
+  window.viewScale = 1;
+  window.viewOffsetX = window.viewOffsetY = 0;
   window.gamescreen = new getGameScreen();
+  layoutGameView();
 }
 function getGameScreen() {
   resetGameScreenPosition(this);
@@ -182,16 +248,13 @@ function resetGameScreenPosition(me) {
   me = me || window.gamescreen;
   me.left = me.top = 0;
   me.bottom = gameViewHeight();
-  me.right = innerWidth;
+  me.right = gameViewWidth();
   me.height = gameViewHeight() / unitsize;
-  me.width = innerWidth / unitsize;
+  me.width = gameViewWidth() / unitsize;
   me.unitheight = gameViewHeight();
-  me.unitwidth = innerWidth;
-  // Middlex is in screen coordinates (things are screen-relative), so
-  // it must follow the current window width — after a rotation the
-  // startup value would otherwise point off the visible screen and
-  // scrolling would start far too late (or the player would be
-  // stopped at the wrong edge).
+  me.unitwidth = gameViewWidth();
+  // Middlex is in logical view coordinates (things are
+  // view-relative), so it follows the fixed view width.
   if(me.middlex !== undefined) me.middlex = me.right / 2;
 }
 
@@ -272,7 +335,7 @@ function resetQuadrants() {
   window.QuadsKeeper = new QuadsKeepr({
     num_rows: 5,
     num_cols: 6,
-    screen_width: window.innerWidth,
+    screen_width: gameViewWidth(),
     screen_height: gameViewHeight(),
     tolerance: unitsized2,
     onUpdate: spawnMap,
@@ -323,8 +386,9 @@ function shiftAll(stuff, x, y) {
 function shiftElements(stuff, x, y) {
   for(var i = stuff.length - 1, elem; i >= 0; --i) {
     elem = stuff[i];
-    elementShiftLeft(elem, x);
-    elementShiftTop(elem, y);
+    elem.left = (elem.left || 0) + x;
+    elem.top = (elem.top || 0) + y;
+    positionTextElement(elem);
   }
 }
 

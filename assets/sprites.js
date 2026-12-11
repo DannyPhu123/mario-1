@@ -5,7 +5,7 @@
 function resetCanvas() {
   // The global canvas fills the game view (see gameViewHeight: on
   // tall portrait windows the view is capped, the rest stays black)
-  window.canvas = getCanvas(innerWidth, gameViewHeight(), true);
+  window.canvas = getCanvas(gameViewWidth(), gameViewHeight(), true);
   // window.canvas = createElement(
     // "canvas",
     // {width: innerWidth,
@@ -17,6 +17,7 @@ function resetCanvas() {
   // The context is saved for ease of access
   window.context = canvas.getContext("2d");
   body.appendChild(canvas);
+  if(window.layoutGameView) layoutGameView();
 }
 
 /* Sprite Parsing */
@@ -139,7 +140,7 @@ function setThingSprite(thing) {
   // it first comes into view (drawThingOnCanvas), instead of paying
   // for animation frames nobody can see.
   if(thing.left != null && thing.right != null && !thing.player &&
-     (thing.right < -unitsizet16 || thing.left > innerWidth + unitsizet16)) {
+     (thing.right < -unitsizet16 || thing.left > gameViewWidth() + unitsizet16)) {
     thing.spriteDirty = true;
     return;
   }

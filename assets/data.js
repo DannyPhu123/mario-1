@@ -42,7 +42,7 @@ function setDataDisplay() {
             id: "data_display",
             className: "display",
             style: {
-              width: (gamescreen.right + 14) + "px"
+              width: gameViewWidth() + "px"
             }}),
       elems = ["score", "coins", "world", "time", "lives"];
   body.appendChild(display);
@@ -52,6 +52,7 @@ function setDataDisplay() {
     updateDataElement(data[elems[i]]);
   }
   body.appendChild(data.display);
+  if(window.layoutGameView) layoutGameView();
 }
 
 // Getting rid of the display simply means removing it from body
@@ -97,6 +98,12 @@ function updateDataElement(me) {
 
 
 function score(me, amount, appears) {
+  // Points only count during actual play: never while paused, on
+  // the start menu, or with the pause/cheat panel open. (Auto Fire
+  // used to keep scoring behind those panels.)
+  if(window.paused || window.menuOpen ||
+     (window.cheatPanelOpen && cheatPanelOpen()) ||
+     (window.pausePanelOpen && pausePanelOpen())) return;
   // Don't do negative values
   if(amount <= 0) return;
   // If it's in the form 'score(X)', return 'score(player, x)'

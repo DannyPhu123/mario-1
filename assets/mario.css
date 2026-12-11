@@ -21,7 +21,9 @@ body {
 canvas {
   position: absolute;
   left: 0;
+  top: 0;
   touch-action: none;
+  image-rendering: pixelated;
 }
 
 /*
@@ -487,7 +489,7 @@ body.touch #touch-controls { display: block; }
   display: none;
   position: fixed;
   left: 50%;
-  top: 15%;
+  top: 8%;
   transform: translateX(-50%);
   z-index: 95;
   min-width: 270px;
@@ -591,6 +593,10 @@ body.touch #touch-controls { display: block; }
 }
 #cheat-panel .cheat-row {
   display: flex;
+  width: 100%;
+  font-family: 'Press Start', monospace;
+  color: #fff;
+  background: transparent;
   justify-content: space-between;
   align-items: center;
   gap: 12px;

@@ -491,6 +491,7 @@ function characterTouchesUp(me, solid) {
       me.animate(me);
     break;
     default:
+      if(me.dead) break;
       me.death(me, 2);
       scoreEnemyBelow(me);
     break;
@@ -560,6 +561,9 @@ function scoreEnemyBelow(enemy) {
   scoreEnemyFin(enemy, amount);
 }
 function scoreEnemyFin(enemy, amount) {
+  // Each enemy scores once, however it dies.
+  if(enemy.scored) return;
+  enemy.scored = true;
   score(enemy, amount, true);
 }
 
@@ -768,6 +772,7 @@ function killNormal(me) {
   TimeHandler.clearAllCycles(me);
 }
 function killFlip(me, extra) {
+  if(!me || me.dead) return;
   flipVert(me);
   me.bottomBump = function() {};
   me.nocollide = me.dead = true;
