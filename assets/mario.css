@@ -392,15 +392,16 @@ body.touch #touch-controls { display: block; }
  *
  * Round D-pad: the finger steers by direction from the center
  * and can slide around the circle to change direction without
- * lifting (see touch.js). As large as fits: 42vmin (260px at the
+ * lifting (see touch.js). Sized to fit the thumb comfortably
+ * without taking over the strip: 36vmin (about 223px at the
  * host page's 620px virtual width for narrow phones), raised
  * above the SELECT/PAUSE row like on a real NES pad. */
 #dpad {
   position: fixed;
   left: 10px;
   bottom: calc(max(env(safe-area-inset-bottom, 0px), 12px) + 52px);
-  width: min(42vmin, 272px);
-  height: min(42vmin, 272px);
+  width: min(36vmin, 232px);
+  height: min(36vmin, 232px);
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.45);
   border: 2px solid rgba(255, 255, 255, 0.7);
@@ -503,16 +504,16 @@ body.touch #touch-controls { display: block; }
 }
 /* Landscape phones: same NES layout in the reserved strip below
  * the playfield, so turning the phone sideways never puts a
- * button over the game frame. The D-pad stays as large as the
- * short side of the screen allows (45vmin) and FIRE/AUTO
+ * button over the game frame. The D-pad is a comfortable thumb
+ * size for the short side of the screen (38vmin) and FIRE/AUTO
  * FIRE/JUMP stay big; SELECT/PAUSE remain small pills at the
  * centre bottom with FULL above them, fitting in the gap
  * between the D-pad and the action buttons even at the
  * narrowest 620px virtual width. */
 @media (orientation: landscape) {
   #dpad {
-    width: min(45vmin, 200px);
-    height: min(45vmin, 200px);
+    width: min(38vmin, 172px);
+    height: min(38vmin, 172px);
     left: 10px;
     bottom: max(env(safe-area-inset-bottom, 0px), 10px);
   }

@@ -2956,33 +2956,46 @@ function Platform(me, width, settings) {
 function PlatformGenerator(me, width, dir) {
   me.width = width * 4;
   me.interval = 35;
-  me.height = me.interval * 6;
+  // The loop runs from just above the top of the view (the
+  // generator is placed at yloc ceilmax + 16, i.e. top = -16 units)
+  // to just below the bottom (top + 140 = 124 units), so a lift
+  // that leaves one edge re-enters at the other right away and the
+  // stream never stops. The old loop was 210 units tall with the
+  // platforms spaced 70 units apart (the init loop advanced i
+  // twice), so a descending lift vanished below the screen and
+  // the next one took seconds to come down after it.
+  me.height = me.interval * 4;
   me.dir = dir;
   me.nocollide = me.hidden = true;
   me.movement = PlatformGeneratorInit;
   setSolid(me, "platformgenerator");
 }
 function PlatformGeneratorInit(me) {
+  // One platform every interval, evenly spaced around the whole
+  // loop: as one platform leaves the bottom (or top), the next is
+  // already entering, so the lifts descend (or rise) continuously.
   for(var i = 0, inc = me.interval, height = me.height; i < height; i += inc) {
     me.platlast = new Thing(Platform, me.width / 4, [movePlatformSpawn, 0, 0, 1.5]);
     me.platlast.yvel *= me.dir;
-    if(me.dir == 1) addThing(me.platlast, me.left, me.top + i * unitsize);
+    if(me.dir > 0) addThing(me.platlast, me.left, me.top + i * unitsize);
     else addThing(me.platlast, me.left, me.bottom - i * unitsize);
     me.platlast.parent = me;
-    i += me.interval;
   }
   me.movement = false;
 }
 function movePlatformSpawn(me) {
-  // This is like movePlatformNorm, but also checks for whether it's out of bounds
-  // Assumes it's been made with a PlatformGenerator as the parent
-  // To do: make the PlatformGenerator check one at a time, not each of them.
+  // This is like movePlatformNorm, but wraps the platform around
+  // its generator's loop: past the bottom it re-enters at the top
+  // (and vice versa), keeping its exact spacing in the stream, so
+  // the lifts keep coming down (or up) without ever running out.
+  // Assumes it's been made with a PlatformGenerator as the parent.
+  var loop = me.parent.bottom - me.parent.top;
   if(me.bottom < me.parent.top) {
-    setBottom(me, me.parent.bottom);
+    shiftVert(me, loop);
     detachPlayer(me);
   }
   else if(me.top > me.parent.bottom) {
-    setTop(me, me.parent.top);
+    shiftVert(me, -loop);
     detachPlayer(me);
   }
   else movePlatformNorm(me);

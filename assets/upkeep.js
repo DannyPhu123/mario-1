@@ -229,7 +229,16 @@ function maintainSolids(update) {
     if(solid.alive) {
       if(solid.movement) solid.movement(solid);
     }
+    // Lift generators and their platforms are never culled behind
+    // the camera: there are only a few per level, and culling them
+    // meant that after passing a lift column once (or respawning
+    // on safe ground before it, camera moved back) the lifts were
+    // gone for good instead of still descending when Mario came
+    // back to them. They shift with the camera like every solid,
+    // so they are exactly where they belong when he returns.
     if(!solid.alive || (solid.right < delx &&
+       solid.title != "PlatformGenerator" &&
+       solid.movement != movePlatformSpawn &&
        !(window.isSafeGroundSupport && isSafeGroundSupport(solid)))) {
       deleteThing(solid, solids, i);
       --i; // splicing shifts the next solid into this slot
