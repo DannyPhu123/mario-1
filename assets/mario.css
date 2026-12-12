@@ -381,15 +381,17 @@ body.touch #touch-controls { display: block; }
 #touch-controls button:active {
   background: rgba(255, 255, 255, 0.35);
 }
-/* Round D-pad: one big circular pad, bottom left. The finger steers
+/* Round D-pad: one circular pad, bottom left. The finger steers
  * by direction from the center and can slide around the circle to
- * change direction without lifting (see touch.js). */
+ * change direction without lifting (see touch.js). Sized about 28%
+ * smaller than the original 152px pad, which crowded the thumbs
+ * on a portrait phone. */
 #dpad {
   position: fixed;
   left: 10px;
   bottom: max(env(safe-area-inset-bottom, 0px), 12px);
-  width: 152px;
-  height: 152px;
+  width: 110px;
+  height: 110px;
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.45);
   border: 2px solid rgba(255, 255, 255, 0.7);
@@ -402,47 +404,46 @@ body.touch #touch-controls { display: block; }
 .dpad-arrow {
   position: absolute;
   color: rgba(255, 255, 255, 0.85);
-  font-size: 20px;
+  font-size: 15px;
   line-height: 1;
   pointer-events: none;
 }
-.dpad-arrow-up { top: 9px; left: 50%; transform: translateX(-50%); }
-.dpad-arrow-down { bottom: 9px; left: 50%; transform: translateX(-50%); }
-.dpad-arrow-left { left: 11px; top: 50%; transform: translateY(-50%); }
-.dpad-arrow-right { right: 11px; top: 50%; transform: translateY(-50%); }
+.dpad-arrow-up { top: 7px; left: 50%; transform: translateX(-50%); }
+.dpad-arrow-down { bottom: 7px; left: 50%; transform: translateX(-50%); }
+.dpad-arrow-left { left: 8px; top: 50%; transform: translateY(-50%); }
+.dpad-arrow-right { right: 8px; top: 50%; transform: translateY(-50%); }
 #dpad-stick {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 60px;
-  height: 60px;
-  margin: -30px 0 0 -30px;
+  width: 42px;
+  height: 42px;
+  margin: -21px 0 0 -21px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.28);
   border: 2px solid rgba(255, 255, 255, 0.8);
   pointer-events: none;
 }
 /* SELECT / PAUSE / FULL live in the reserved strip below the
- * playfield (see layoutGameView in mario.js), centred between the
- * D-pad and the action buttons. They used to sit at the top centre
- * and covered the WORLD number in the HUD. */
+ * playfield (see layoutGameView in mario.js), in a column at the
+ * exact centre of the screen — clear of both thumb zones (D-pad
+ * bottom-left, FIRE/AUTO FIRE/JUMP bottom-right) so a thumb
+ * steering or jumping never lands on them. */
 #system-buttons {
   position: fixed;
   bottom: max(env(safe-area-inset-bottom, 0px), 12px);
-  /* In the gap between the D-pad and the action buttons on a
-   * portrait phone (620px virtual width): no button overlaps
-   * another button or the playfield. */
-  left: 172px;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
 }
 #system-buttons button {
-  width: 96px;
-  height: 44px;
-  border-radius: 14px;
-  font-size: 12px;
+  width: 90px;
+  height: 38px;
+  border-radius: 12px;
+  font-size: 11px;
   line-height: 1.3;
   background: rgba(0, 0, 0, 0.55);
 }
@@ -454,18 +455,23 @@ body.touch #touch-controls { display: block; }
   gap: 6px;
   align-items: flex-end;
 }
+/* FIRE / AUTO FIRE / JUMP, about 28% smaller than the original
+ * 72px / 84px buttons, which crowded the right thumb. */
 #action-buttons button {
-  width: 72px;
-  height: 72px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
-  font-size: 11px;
+  font-size: 9px;
   line-height: 1.4;
   padding: 0 4px;
 }
+#action-buttons #btn-autofire {
+  font-size: 8px;
+}
 #action-buttons #btn-jump {
-  width: 84px;
-  height: 84px;
-  font-size: 13px;
+  width: 60px;
+  height: 60px;
+  font-size: 11px;
   background: rgba(220, 60, 60, 0.55);
   border-color: rgba(255, 255, 255, 0.85);
 }
@@ -477,46 +483,59 @@ body.touch #touch-controls { display: block; }
   color: #000;
   border-color: #fff;
 }
-/* Landscape phones: the reserved strip is shorter, so the
- * controls shrink to fit inside it and SELECT/PAUSE/FULL sit in
- * one row between the smaller D-pad and action buttons. Nothing
- * overlaps the playfield or the HUD in either orientation. */
+/* Landscape phones: every control lives in the reserved strip
+ * below the playfield (see layoutGameView in mario.js, which
+ * shortens the game view by the strip height), so no button ever
+ * covers the game frame. The controls shrink about 28% from the
+ * old landscape sizes to fit that shorter strip, and
+ * SELECT/PAUSE/FULL sit in one row at the exact centre, between
+ * the D-pad and the action buttons and clear of both thumbs —
+ * even at the narrowest 620px virtual width nothing overlaps. */
 @media (orientation: landscape) {
   #dpad {
-    width: 124px;
-    height: 124px;
+    width: 88px;
+    height: 88px;
     left: 10px;
     bottom: max(env(safe-area-inset-bottom, 0px), 10px);
   }
+  .dpad-arrow { font-size: 13px; }
+  .dpad-arrow-up { top: 6px; }
+  .dpad-arrow-down { bottom: 6px; }
+  .dpad-arrow-left { left: 7px; }
+  .dpad-arrow-right { right: 7px; }
   #dpad-stick {
-    width: 50px;
-    height: 50px;
-    margin: -25px 0 0 -25px;
+    width: 36px;
+    height: 36px;
+    margin: -18px 0 0 -18px;
   }
   #action-buttons {
     right: 10px;
     bottom: max(env(safe-area-inset-bottom, 0px), 10px);
   }
   #action-buttons button {
-    width: 64px;
-    height: 64px;
-    font-size: 10px;
+    width: 46px;
+    height: 46px;
+    font-size: 8px;
+  }
+  #action-buttons #btn-autofire {
+    font-size: 7px;
   }
   #action-buttons #btn-jump {
-    width: 76px;
-    height: 76px;
-    font-size: 12px;
+    width: 54px;
+    height: 54px;
+    font-size: 10px;
   }
   #system-buttons {
     flex-direction: row;
-    gap: 8px;
+    gap: 6px;
+    bottom: max(env(safe-area-inset-bottom, 0px), 10px);
     left: 50%;
     transform: translateX(-50%);
   }
   #system-buttons button {
-    width: 96px;
-    height: 44px;
-    font-size: 11px;
+    width: 80px;
+    height: 36px;
+    font-size: 10px;
   }
 }
 /* Coin icon in the HUD, before the coin count. */

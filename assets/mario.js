@@ -167,12 +167,14 @@ function layoutGameView() {
   if(!window.viewPixelWidth || !window.viewPixelHeight) return;
   // On touch devices reserve a strip below the playfield for the
   // touch controls (D-pad, SELECT/PAUSE/FULL, action buttons), so
-  // the buttons never overlap the field or cover the HUD. The
-  // strip matches the control sizes in mario.css.
+  // the buttons never overlap the field or cover the HUD, in
+  // portrait or landscape. The strip matches the (shrunken)
+  // control sizes in mario.css: portrait's tallest control is the
+  // centred SELECT/PAUSE/FULL column, landscape's is the D-pad.
   var touch = document.body && document.body.classList &&
               document.body.classList.contains("touch"),
       landscape = window.innerWidth > window.innerHeight,
-      strip = touch ? (landscape ? 148 : 212) : 0,
+      strip = touch ? (landscape ? 112 : 156) : 0,
       availHeight = Math.max(120, window.innerHeight - strip);
   var scale = Math.min(window.innerWidth / viewPixelWidth,
                        availHeight / viewPixelHeight);

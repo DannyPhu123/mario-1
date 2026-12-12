@@ -112,9 +112,12 @@
           dy = y - (rect.top + rect.height / 2),
           dist = Math.sqrt(dx * dx + dy * dy),
           max = rect.width / 2;
-      // The knob follows the finger, clamped inside the pad.
+      // The knob follows the finger, clamped inside the pad. The
+      // travel limit follows the knob's own size, so it stays
+      // proportional when the pad shrinks (portrait/landscape).
       if(stick && dist > 0) {
-        var cl = dist > max - 34 ? (max - 34) / dist : 1;
+        var travel = Math.max(0, max - stick.offsetWidth / 2 - 4),
+            cl = dist > travel ? travel / dist : 1;
         stick.style.transform = "translate(" + (dx * cl) + "px," + (dy * cl) + "px)";
       }
       // Dead zone in the middle: no direction.
