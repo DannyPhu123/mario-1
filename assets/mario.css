@@ -381,17 +381,26 @@ body.touch #touch-controls { display: block; }
 #touch-controls button:active {
   background: rgba(255, 255, 255, 0.35);
 }
-/* Round D-pad: one circular pad, bottom left. The finger steers
- * by direction from the center and can slide around the circle to
- * change direction without lifting (see touch.js). Sized about 28%
- * smaller than the original 152px pad, which crowded the thumbs
- * on a portrait phone. */
+/* NES-controller layout: a really big round D-pad on the left,
+ * small SELECT / PAUSE (START) pills in the middle at the bottom
+ * like an old NES pad, and big round FIRE / AUTO FIRE / JUMP
+ * buttons on the right like the B / A buttons. FULL sits small
+ * in the middle just above SELECT/PAUSE, out of both thumbs'
+ * way. Everything lives in the reserved strip below the
+ * playfield (see layoutGameView in mario.js), so no button ever
+ * covers the game frame, portrait or landscape.
+ *
+ * Round D-pad: the finger steers by direction from the center
+ * and can slide around the circle to change direction without
+ * lifting (see touch.js). As large as fits: 42vmin (260px at the
+ * host page's 620px virtual width for narrow phones), raised
+ * above the SELECT/PAUSE row like on a real NES pad. */
 #dpad {
   position: fixed;
   left: 10px;
-  bottom: max(env(safe-area-inset-bottom, 0px), 12px);
-  width: 110px;
-  height: 110px;
+  bottom: calc(max(env(safe-area-inset-bottom, 0px), 12px) + 52px);
+  width: min(42vmin, 272px);
+  height: min(42vmin, 272px);
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.45);
   border: 2px solid rgba(255, 255, 255, 0.7);
@@ -404,74 +413,83 @@ body.touch #touch-controls { display: block; }
 .dpad-arrow {
   position: absolute;
   color: rgba(255, 255, 255, 0.85);
-  font-size: 15px;
+  font-size: 26px;
   line-height: 1;
   pointer-events: none;
 }
-.dpad-arrow-up { top: 7px; left: 50%; transform: translateX(-50%); }
-.dpad-arrow-down { bottom: 7px; left: 50%; transform: translateX(-50%); }
-.dpad-arrow-left { left: 8px; top: 50%; transform: translateY(-50%); }
-.dpad-arrow-right { right: 8px; top: 50%; transform: translateY(-50%); }
+.dpad-arrow-up { top: 12px; left: 50%; transform: translateX(-50%); }
+.dpad-arrow-down { bottom: 12px; left: 50%; transform: translateX(-50%); }
+.dpad-arrow-left { left: 14px; top: 50%; transform: translateY(-50%); }
+.dpad-arrow-right { right: 14px; top: 50%; transform: translateY(-50%); }
 #dpad-stick {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 42px;
-  height: 42px;
-  margin: -21px 0 0 -21px;
+  width: 38%;
+  height: 38%;
+  margin: -19% 0 0 -19%;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.28);
   border: 2px solid rgba(255, 255, 255, 0.8);
   pointer-events: none;
 }
-/* SELECT / PAUSE / FULL live in the reserved strip below the
- * playfield (see layoutGameView in mario.js), in a column at the
- * exact centre of the screen — clear of both thumb zones (D-pad
- * bottom-left, FIRE/AUTO FIRE/JUMP bottom-right) so a thumb
- * steering or jumping never lands on them. */
+/* SELECT / PAUSE: small NES-style pills side by side at the
+ * exact centre of the bottom edge, below the raised D-pad and
+ * action buttons, so neither thumb ever lands on them while
+ * steering, firing or jumping. FULL is the small pill centred
+ * just above them, in the gap between the two thumb zones. */
 #system-buttons {
   position: fixed;
   bottom: max(env(safe-area-inset-bottom, 0px), 12px);
   left: 50%;
   transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 74px 74px;
   gap: 6px;
-  align-items: center;
+  justify-items: center;
 }
 #system-buttons button {
-  width: 90px;
-  height: 38px;
-  border-radius: 12px;
-  font-size: 11px;
+  width: 74px;
+  height: 34px;
+  border-radius: 999px;
+  font-size: 10px;
   line-height: 1.3;
   background: rgba(0, 0, 0, 0.55);
+}
+#system-buttons #btn-full {
+  grid-column: 1 / -1;
+  order: -1;
+  width: 68px;
+  height: 30px;
+  font-size: 10px;
 }
 #action-buttons {
   position: fixed;
   right: 10px;
-  bottom: max(env(safe-area-inset-bottom, 0px), 12px);
+  bottom: calc(max(env(safe-area-inset-bottom, 0px), 12px) + 52px);
   display: flex;
   gap: 6px;
   align-items: flex-end;
 }
-/* FIRE / AUTO FIRE / JUMP, about 28% smaller than the original
- * 72px / 84px buttons, which crowded the right thumb. */
+/* FIRE / AUTO FIRE / JUMP: big round B/A-style buttons, easy to
+ * hit with the right thumb, sized in vmin like the D-pad. At the
+ * 620px virtual width they come to about 78px (JUMP 90px),
+ * leaving a clear gap between them and the huge D-pad. */
 #action-buttons button {
-  width: 52px;
-  height: 52px;
+  width: min(12.5vmin, 84px);
+  height: min(12.5vmin, 84px);
   border-radius: 50%;
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.4;
   padding: 0 4px;
 }
 #action-buttons #btn-autofire {
-  font-size: 8px;
+  font-size: 10px;
 }
 #action-buttons #btn-jump {
-  width: 60px;
-  height: 60px;
-  font-size: 11px;
+  width: min(14.5vmin, 96px);
+  height: min(14.5vmin, 96px);
+  font-size: 13px;
   background: rgba(220, 60, 60, 0.55);
   border-color: rgba(255, 255, 255, 0.85);
 }
@@ -483,59 +501,56 @@ body.touch #touch-controls { display: block; }
   color: #000;
   border-color: #fff;
 }
-/* Landscape phones: every control lives in the reserved strip
- * below the playfield (see layoutGameView in mario.js, which
- * shortens the game view by the strip height), so no button ever
- * covers the game frame. The controls shrink about 28% from the
- * old landscape sizes to fit that shorter strip, and
- * SELECT/PAUSE/FULL sit in one row at the exact centre, between
- * the D-pad and the action buttons and clear of both thumbs —
- * even at the narrowest 620px virtual width nothing overlaps. */
+/* Landscape phones: same NES layout in the reserved strip below
+ * the playfield, so turning the phone sideways never puts a
+ * button over the game frame. The D-pad stays as large as the
+ * short side of the screen allows (45vmin) and FIRE/AUTO
+ * FIRE/JUMP stay big; SELECT/PAUSE remain small pills at the
+ * centre bottom with FULL above them, fitting in the gap
+ * between the D-pad and the action buttons even at the
+ * narrowest 620px virtual width. */
 @media (orientation: landscape) {
   #dpad {
-    width: 88px;
-    height: 88px;
+    width: min(45vmin, 200px);
+    height: min(45vmin, 200px);
     left: 10px;
     bottom: max(env(safe-area-inset-bottom, 0px), 10px);
   }
-  .dpad-arrow { font-size: 13px; }
-  .dpad-arrow-up { top: 6px; }
-  .dpad-arrow-down { bottom: 6px; }
-  .dpad-arrow-left { left: 7px; }
-  .dpad-arrow-right { right: 7px; }
-  #dpad-stick {
-    width: 36px;
-    height: 36px;
-    margin: -18px 0 0 -18px;
-  }
+  .dpad-arrow { font-size: 20px; }
+  .dpad-arrow-up { top: 9px; }
+  .dpad-arrow-down { bottom: 9px; }
+  .dpad-arrow-left { left: 10px; }
+  .dpad-arrow-right { right: 10px; }
   #action-buttons {
     right: 10px;
     bottom: max(env(safe-area-inset-bottom, 0px), 10px);
   }
   #action-buttons button {
-    width: 46px;
-    height: 46px;
-    font-size: 8px;
+    width: min(20vmin, 80px);
+    height: min(20vmin, 80px);
+    font-size: 10px;
   }
   #action-buttons #btn-autofire {
-    font-size: 7px;
+    font-size: 9px;
   }
   #action-buttons #btn-jump {
-    width: 54px;
-    height: 54px;
-    font-size: 10px;
+    width: min(22vmin, 90px);
+    height: min(22vmin, 90px);
+    font-size: 12px;
   }
   #system-buttons {
-    flex-direction: row;
-    gap: 6px;
+    grid-template-columns: 68px 68px;
     bottom: max(env(safe-area-inset-bottom, 0px), 10px);
-    left: 50%;
-    transform: translateX(-50%);
   }
   #system-buttons button {
-    width: 80px;
-    height: 36px;
-    font-size: 10px;
+    width: 68px;
+    height: 32px;
+    font-size: 9px;
+  }
+  #system-buttons #btn-full {
+    width: 64px;
+    height: 28px;
+    font-size: 9px;
   }
 }
 /* Coin icon in the HUD, before the coin count. */
@@ -597,13 +612,16 @@ body.touch #touch-controls { display: block; }
   opacity: 0.75;
 }
 
-/* Pause panel (RESUME / CHEAT), shown when the player pauses with
+/* Pause panel (RESUME / CHEAT / instructions), shown only when
+ * the player pauses with
  * the P key or the PAUSE button. Built by triggers.js. */
 #pause-panel {
   display: none;
   position: fixed;
   left: 50%;
-  top: 24%;
+  top: 10%;
+  max-height: 84vh;
+  overflow-y: auto;
   transform: translateX(-50%);
   z-index: 96;
   min-width: 240px;
@@ -635,6 +653,14 @@ body.touch #touch-controls { display: block; }
 }
 #pause-panel .pause-btn:active {
   background: rgba(255, 255, 255, 0.35);
+}
+/* How-to-play instructions: shown only inside the Pause panel,
+ * never on the title screen. */
+#pause-panel .pause-hint {
+  font-size: 9px;
+  line-height: 1.9;
+  margin-top: 14px;
+  opacity: 0.8;
 }
 
 /* CHEAT menu: toggle rows + level select grid. Built by triggers.js. */

@@ -352,14 +352,14 @@ function ensureMenuElement() {
   if(el) return el;
   el = document.createElement("div");
   el.id = "start-menu";
+  // Title screen stays clean: just the game choice. The how-to-play
+  // instructions and the CHEAT menu live in the Pause panel only —
+  // press PAUSE during play to see them.
   el.innerHTML =
     '<div class="menu-title">MARIO 1</div>' +
     '<div class="menu-option" id="menu-opt-1">1 PLAYER GAME</div>' +
     '<div class="menu-option" id="menu-opt-2">2 PLAYER GAME</div>' +
-    '<div class="menu-option" id="menu-opt-3">CHEAT</div>' +
-    '<div class="menu-hint">SELECT: CHOOSE<br />PAUSE OR JUMP: START<br />' +
-    'MOVE: ARROWS / WASD<br />FIRE/SPRINT: F &middot; AUTO FIRE: C<br />' +
-    'PAUSE: P/ESC &middot; MUTE: M<br />&copy; 2026 TRAN DIEN PHU<br />' +
+    '<div class="menu-hint">&copy; 2026 TRAN DIEN PHU<br />' +
     'HONEY - MUSE VIRTUAL ASSISTANT</div>';
   document.body.appendChild(el);
   return el;
@@ -367,11 +367,9 @@ function ensureMenuElement() {
 
 function updateMenuCursor() {
   var one = document.getElementById("menu-opt-1"),
-      two = document.getElementById("menu-opt-2"),
-      three = document.getElementById("menu-opt-3");
+      two = document.getElementById("menu-opt-2");
   if(one) one.className = "menu-option" + (window.menuChoice == 1 ? " selected" : "");
   if(two) two.className = "menu-option" + (window.menuChoice == 2 ? " selected" : "");
-  if(three) three.className = "menu-option" + (window.menuChoice == 3 ? " selected" : "");
 }
 
 function showStartMenu() {
@@ -394,15 +392,12 @@ function hideStartMenu() {
 
 function menuToggleChoice() {
   if(cheatPanelOpen()) return;
-  window.menuChoice = (window.menuChoice % 3) + 1;
+  window.menuChoice = (window.menuChoice % 2) + 1;
   updateMenuCursor();
 }
 
 function menuConfirm() {
   if(!window.menuOpen) return;
-  // The third row opens the CHEAT menu; the start menu stays open
-  // behind it and closing the cheat menu returns here.
-  if(window.menuChoice == 3) { openCheatMenu("menu"); return; }
   window.menuOpen = false;
   hideStartMenu();
   startNewGame(window.menuChoice);
@@ -528,7 +523,7 @@ function pausePanelOpen() {
 /*
  * CHEAT menu
  *
- * Opened from the start menu's CHEAT row or from the pause panel.
+ * Opened only from the pause panel (hidden from the title screen).
  * Toggles are session-only (nothing is saved): while a cheat is on
  * the game plays normally, just with that advantage; turning it off
  * restores the normal rules. The hooks live where the rules are:
@@ -676,9 +671,10 @@ function cheatGoToLevel(w, l) {
 }
 
 /*
- * Pause panel: RESUME and CHEAT, shown when the player pauses with
- * the P key or the PAUSE button. (The game's own internal pauses —
- * level loads, turn changes, the start menu — never show it.)
+ * Pause panel: RESUME, CHEAT and the how-to-play instructions,
+ * shown only when the player pauses with the P key or the PAUSE
+ * button. (The game's own internal pauses — level loads, turn
+ * changes, the start menu — never show it.)
  */
 function ensurePausePanel() {
   var el = document.getElementById("pause-panel");
@@ -688,7 +684,12 @@ function ensurePausePanel() {
   el.innerHTML =
     '<div class="pause-title">PAUSED</div>' +
     '<button type="button" class="pause-btn" data-act="resume">RESUME</button>' +
-    '<button type="button" class="pause-btn" data-act="cheat">CHEAT</button>';
+    '<button type="button" class="pause-btn" data-act="cheat">CHEAT</button>' +
+    '<div class="pause-hint">MOVE: D-PAD / ARROWS / WASD<br />' +
+    'JUMP: JUMP BUTTON / SPACE / W<br />' +
+    'FIRE/SPRINT: FIRE BUTTON / F<br />AUTO FIRE: C<br />' +
+    'SELECT: CHOOSE / SWAP MARIO-LUIGI<br />' +
+    'PAUSE: P/ESC &middot; MUTE: M</div>';
   el.addEventListener("click", function(event) {
     var act = event.target.getAttribute && event.target.getAttribute("data-act");
     if(act == "resume") { hidePausePanel(); unpause(); }
