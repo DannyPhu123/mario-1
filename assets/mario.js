@@ -172,16 +172,16 @@ function layoutGameView() {
   // landscape — turning the phone sideways moves the controls
   // into this strip instead of over the game frame. The strip
   // matches the control sizes in mario.css: the tallest control
-  // is the D-pad (36vmin in portrait, raised 52px above the
-  // SELECT/PAUSE row; 38vmin in landscape), plus its bottom
-  // offset and a margin.
+  // is the D-pad circle (26vmin in portrait, raised 52px above
+  // the SELECT/PAUSE/FULL row; 29vmin in landscape), plus its
+  // bottom offset and a margin.
   var touch = document.body && document.body.classList &&
               document.body.classList.contains("touch"),
       landscape = window.innerWidth > window.innerHeight,
       vmin = Math.min(window.innerWidth, window.innerHeight),
       strip = touch ? Math.round(landscape ?
-                Math.min(38 * vmin / 100, 172) + 26 :
-                Math.min(36 * vmin / 100, 232) + 80) : 0,
+                Math.min(29 * vmin / 100, 132) + 22 :
+                Math.min(26 * vmin / 100, 168) + 68) : 0,
       availHeight = Math.max(120, window.innerHeight - strip);
   var scale = Math.min(window.innerWidth / viewPixelWidth,
                        availHeight / viewPixelHeight);

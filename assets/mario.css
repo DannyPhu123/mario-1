@@ -381,27 +381,28 @@ body.touch #touch-controls { display: block; }
 #touch-controls button:active {
   background: rgba(255, 255, 255, 0.35);
 }
-/* NES-controller layout: a really big round D-pad on the left,
- * small SELECT / PAUSE (START) pills in the middle at the bottom
- * like an old NES pad, and big round FIRE / AUTO FIRE / JUMP
- * buttons on the right like the B / A buttons. FULL sits small
- * in the middle just above SELECT/PAUSE, out of both thumbs'
- * way. Everything lives in the reserved strip below the
+/* NES-controller layout: a compact round D-pad on the left,
+ * small SELECT / PAUSE / FULL pills in one row at the centre
+ * bottom like an old NES pad, and big round FIRE / AUTO FIRE /
+ * JUMP buttons on the right like the B / A buttons, out of both
+ * thumbs' way. Everything lives in the reserved strip below the
  * playfield (see layoutGameView in mario.js), so no button ever
  * covers the game frame, portrait or landscape.
  *
  * Round D-pad: the finger steers by direction from the center
  * and can slide around the circle to change direction without
- * lifting (see touch.js). Sized to fit the thumb comfortably
- * without taking over the strip: 36vmin (about 223px at the
- * host page's 620px virtual width for narrow phones), raised
- * above the SELECT/PAUSE row like on a real NES pad. */
+ * lifting (see touch.js). The circle itself is deliberately
+ * small — 26vmin (about 161px at the host page's 620px virtual
+ * width for narrow phones, roughly 100px on a portrait iPhone)
+ * so it fits one thumb — while the four direction arrows inside
+ * it are large and easy to aim at. Raised above the
+ * SELECT/PAUSE/FULL row like on a real NES pad. */
 #dpad {
   position: fixed;
   left: 10px;
   bottom: calc(max(env(safe-area-inset-bottom, 0px), 12px) + 52px);
-  width: min(36vmin, 232px);
-  height: min(36vmin, 232px);
+  width: min(26vmin, 168px);
+  height: min(26vmin, 168px);
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.45);
   border: 2px solid rgba(255, 255, 255, 0.7);
@@ -414,43 +415,41 @@ body.touch #touch-controls { display: block; }
 .dpad-arrow {
   position: absolute;
   color: rgba(255, 255, 255, 0.85);
-  font-size: 26px;
+  font-size: 34px;
   line-height: 1;
   pointer-events: none;
 }
-.dpad-arrow-up { top: 12px; left: 50%; transform: translateX(-50%); }
-.dpad-arrow-down { bottom: 12px; left: 50%; transform: translateX(-50%); }
-.dpad-arrow-left { left: 14px; top: 50%; transform: translateY(-50%); }
-.dpad-arrow-right { right: 14px; top: 50%; transform: translateY(-50%); }
+.dpad-arrow-up { top: 3px; left: 50%; transform: translateX(-50%); }
+.dpad-arrow-down { bottom: 3px; left: 50%; transform: translateX(-50%); }
+.dpad-arrow-left { left: 5px; top: 50%; transform: translateY(-50%); }
+.dpad-arrow-right { right: 5px; top: 50%; transform: translateY(-50%); }
 #dpad-stick {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 38%;
-  height: 38%;
-  margin: -19% 0 0 -19%;
+  width: 32%;
+  height: 32%;
+  margin: -16% 0 0 -16%;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.28);
   border: 2px solid rgba(255, 255, 255, 0.8);
   pointer-events: none;
 }
-/* SELECT / PAUSE: small NES-style pills side by side at the
- * exact centre of the bottom edge, below the raised D-pad and
- * action buttons, so neither thumb ever lands on them while
- * steering, firing or jumping. FULL is the small pill centred
- * just above them, in the gap between the two thumb zones. */
+/* SELECT / PAUSE / FULL: three small NES-style pills in one
+ * row at the exact centre of the bottom edge, below the raised
+ * D-pad and action buttons, so neither thumb ever lands on
+ * them while steering, firing or jumping. */
 #system-buttons {
   position: fixed;
   bottom: max(env(safe-area-inset-bottom, 0px), 12px);
   left: 50%;
   transform: translateX(-50%);
-  display: grid;
-  grid-template-columns: 74px 74px;
+  display: flex;
   gap: 6px;
-  justify-items: center;
+  justify-content: center;
 }
 #system-buttons button {
-  width: 74px;
+  width: 72px;
   height: 34px;
   border-radius: 999px;
   font-size: 10px;
@@ -458,11 +457,7 @@ body.touch #touch-controls { display: block; }
   background: rgba(0, 0, 0, 0.55);
 }
 #system-buttons #btn-full {
-  grid-column: 1 / -1;
-  order: -1;
-  width: 68px;
-  height: 30px;
-  font-size: 10px;
+  width: 72px;
 }
 #action-buttons {
   position: fixed;
@@ -473,12 +468,12 @@ body.touch #touch-controls { display: block; }
   align-items: flex-end;
 }
 /* FIRE / AUTO FIRE / JUMP: big round B/A-style buttons, easy to
- * hit with the right thumb, sized in vmin like the D-pad. At the
- * 620px virtual width they come to about 78px (JUMP 90px),
- * leaving a clear gap between them and the huge D-pad. */
+ * hit with the right thumb — kept large even though the D-pad
+ * circle shrank. At the 620px virtual width they come to about
+ * 84px (JUMP 96px), leaving a clear gap to the D-pad. */
 #action-buttons button {
-  width: min(12.5vmin, 84px);
-  height: min(12.5vmin, 84px);
+  width: min(13.5vmin, 88px);
+  height: min(13.5vmin, 88px);
   border-radius: 50%;
   font-size: 11px;
   line-height: 1.4;
@@ -488,8 +483,8 @@ body.touch #touch-controls { display: block; }
   font-size: 10px;
 }
 #action-buttons #btn-jump {
-  width: min(14.5vmin, 96px);
-  height: min(14.5vmin, 96px);
+  width: min(15.5vmin, 100px);
+  height: min(15.5vmin, 100px);
   font-size: 13px;
   background: rgba(220, 60, 60, 0.55);
   border-color: rgba(255, 255, 255, 0.85);
@@ -502,26 +497,24 @@ body.touch #touch-controls { display: block; }
   color: #000;
   border-color: #fff;
 }
-/* Landscape phones: same NES layout in the reserved strip below
- * the playfield, so turning the phone sideways never puts a
- * button over the game frame. The D-pad is a comfortable thumb
- * size for the short side of the screen (38vmin) and FIRE/AUTO
- * FIRE/JUMP stay big; SELECT/PAUSE remain small pills at the
- * centre bottom with FULL above them, fitting in the gap
- * between the D-pad and the action buttons even at the
- * narrowest 620px virtual width. */
+ * playfield, so turning the phone sideways never puts a
+ * button over the game frame. The D-pad circle stays compact
+ * for the short side of the screen (29vmin, with large arrows)
+ * and FIRE/AUTO FIRE/JUMP stay big; SELECT/PAUSE/FULL remain
+ * small pills in one row at the centre bottom, fitting in the
+ * gap between the D-pad and the action buttons. */
 @media (orientation: landscape) {
   #dpad {
-    width: min(38vmin, 172px);
-    height: min(38vmin, 172px);
+    width: min(29vmin, 132px);
+    height: min(29vmin, 132px);
     left: 10px;
     bottom: max(env(safe-area-inset-bottom, 0px), 10px);
   }
-  .dpad-arrow { font-size: 20px; }
-  .dpad-arrow-up { top: 9px; }
-  .dpad-arrow-down { bottom: 9px; }
-  .dpad-arrow-left { left: 10px; }
-  .dpad-arrow-right { right: 10px; }
+  .dpad-arrow { font-size: 28px; }
+  .dpad-arrow-up { top: 2px; }
+  .dpad-arrow-down { bottom: 2px; }
+  .dpad-arrow-left { left: 4px; }
+  .dpad-arrow-right { right: 4px; }
   #action-buttons {
     right: 10px;
     bottom: max(env(safe-area-inset-bottom, 0px), 10px);
@@ -540,18 +533,15 @@ body.touch #touch-controls { display: block; }
     font-size: 12px;
   }
   #system-buttons {
-    grid-template-columns: 68px 68px;
     bottom: max(env(safe-area-inset-bottom, 0px), 10px);
   }
   #system-buttons button {
-    width: 68px;
+    width: 66px;
     height: 32px;
     font-size: 9px;
   }
   #system-buttons #btn-full {
-    width: 64px;
-    height: 28px;
-    font-size: 9px;
+    width: 66px;
   }
 }
 /* Coin icon in the HUD, before the coin count. */
