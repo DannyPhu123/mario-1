@@ -120,9 +120,9 @@
             cl = dist > travel ? travel / dist : 1;
         stick.style.transform = "translate(" + (dx * cl) + "px," + (dy * cl) + "px)";
       }
-      // Dead zone in the middle: no direction. Kept small so a
-      // direction engages with a short slide on the compact pad.
-      if(dist < max * 0.22) { releaseAll(); return; }
+      // Dead zone in the middle: no direction (yesterday's size,
+      // matching the restored 152px pad).
+      if(dist < max * 0.28) { releaseAll(); return; }
       var sector = Math.round(Math.atan2(dy, dx) / (Math.PI / 4));
       setDir("right", sector == 0 || sector == 1 || sector == -1);
       setDir("down",  sector == 1 || sector == 2 || sector == 3);

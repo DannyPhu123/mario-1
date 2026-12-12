@@ -334,6 +334,10 @@ function Star(me) { // GOLDEEN GOLDEEN
 
 function Shell(me, smart) {
   me.width = 8; me.height = 7;
+  // The shell art is a full 8 units tall; with spriteheight left at
+  // the 7-unit collision height its bottom rows were truncated and
+  // the shell looked squashed. Drawn feet-on-ground (sprites.js).
+  me.spriteheight = 8;
   me.group = "item";
   me.speed = unitsizet2;
   me.collide_primary = true;
@@ -2130,6 +2134,94 @@ function findSafeGroundSpotBeforeFall(fallWorldLeft, fallWorldRight) {
   };
 }
 
+// Nearest firm surface at or just below where Mario died (enemy,
+// time-up, ...), so a death respawns him near that spot instead of
+// back at the start of the level. Unlike the fall finder above,
+// the surface may run on under and past the death point (the floor
+// he was standing on when an enemy touched him).
+function findSafeGroundSpotNearDeath(deathWorldLeft, deathWorldRight, deathBottom) {
+  var margin = unitsizet4,
+      playerWidth = 8 * unitsize,
+      center = (deathWorldLeft + deathWorldRight) / 2,
+      intervals = [], i, solid, prething, object;
+
+  function addInterval(thing, left, right, top, bottom) {
+    if(top <= 0 || top >= gamescreen.deathheight) return;
+    // At or below Mario's feet (a small tolerance for a death
+    // mid-jump), and within about a screen of the death point.
+    if(top < deathBottom - unitsizet16) return;
+    if(right < center - gameViewWidth() || left > center + gameViewWidth()) return;
+    intervals.push({ thing: thing, left: left, right: right, top: top, bottom: bottom });
+  }
+  for(i = 0; i < solids.length; ++i) {
+    solid = solids[i];
+    if(isStaticGroundSolid(solid))
+      addInterval(solid, solid.left + gamescreen.left, solid.right + gamescreen.left,
+                  solid.top, solid.bottom);
+  }
+  if(window.area && area.presolids) {
+    for(i = 0; i < area.presolids.length; ++i) {
+      prething = area.presolids[i];
+      object = prething.object;
+      if(object && isStaticGroundSolid(object))
+        addInterval(object, prething.xloc * unitsize,
+                    (prething.xloc + object.width) * unitsize,
+                    prething.yloc * unitsize,
+                    (prething.yloc + object.height) * unitsize);
+    }
+  }
+
+  intervals.sort(function(a, b) {
+    return (a.top - b.top) || (a.left - b.left);
+  });
+  var best = null, bestPenalty = Infinity, group = null;
+  function consider(group) {
+    if(!group || group.right - group.left < playerWidth + margin * 2) return;
+    var dx = center < group.left ? group.left - center :
+             center > group.right ? center - group.right : 0,
+        penalty = dx + Math.abs(group.top - deathBottom) * .5;
+    if(penalty < bestPenalty) { bestPenalty = penalty; best = group; }
+  }
+  for(i = 0; i < intervals.length; ++i) {
+    var interval = intervals[i];
+    if(!group || Math.abs(interval.top - group.top) > unitsize ||
+       interval.left > group.right + 1) {
+      consider(group);
+      group = { top: interval.top, left: interval.left, right: interval.right,
+                intervals: [interval] };
+    }
+    else {
+      group.right = Math.max(group.right, interval.right);
+      group.intervals.push(interval);
+    }
+  }
+  consider(group);
+  if(!best) return null;
+
+  var targetLeft = Math.min(best.right - margin - playerWidth,
+                            Math.max(best.left + margin, deathWorldLeft)),
+      supports = [], seen = [];
+  for(i = 0; i < best.intervals.length; ++i) {
+    var item = best.intervals[i];
+    if(item.right > targetLeft - margin && item.left < targetLeft + playerWidth + margin &&
+       seen.indexOf(item.thing) < 0) {
+      seen.push(item.thing);
+      supports.push(item);
+    }
+  }
+  if(!supports.length) return null;
+  return {
+    map: map,
+    area: area,
+    worldLeft: targetLeft,
+    bottom: best.top,
+    supportLeft: best.left,
+    supportRight: best.right,
+    support: supports[0].thing,
+    supports: supports
+  };
+}
+
 // Put Mario (the current one, or a fresh small one after a fall
 // death) on a validated safe spot, camera included, standing still.
 function placePlayerOnSafeGround(spot, createNewPlayer) {
@@ -2230,21 +2322,32 @@ function cheatRescueFall(me) {
   updateDataElement(data.time);
 }
 
-// After a normal pit/lava death in a 1-player game: respawn on firm
-// ground near the fall, keeping score, coins and time, instead of
-// restarting the level. (2-player games still pass the turn, random
-// maps and the editor keep their own respawn rules.)
+// After any death in a 1-player game (pit/lava fall, enemy,
+// time-up): respawn on firm ground near where Mario died, keeping
+// score, coins and time, instead of restarting the level from the
+// beginning. (2-player games still pass the turn, random maps and
+// the editor keep their own respawn rules.)
 function respawnAfterFallDeath() {
   var pending = window.pendingFallRespawn;
   window.pendingFallRespawn = null;
   if(!pending || pending.map !== window.map || pending.area !== window.area) return;
-  // A fall death normally respawns small; the Always Fire Flower
+  // A death normally respawns small; the Always Fire Flower
   // cheat respawns in full-height fire form instead.
   data.playerpower = (window.cheats && window.cheats.fire) ? 3 : 1;
-  if(placePlayerOnSafeGround(pending.spot, true) ||
+  // A time-up death gets a fresh clock; every other death keeps
+  // the time that was left when Mario died.
+  data.time.amount = pending.time > 0 ? pending.time : 999;
+  var placed = pending.fall ?
+    (placePlayerOnSafeGround(pending.spot, true) ||
      placePlayerOnSafeGround(
        findSafeGroundSpotBeforeFall(pending.fallWorldLeft, pending.fallWorldRight),
-       true)) {
+       true)) :
+    (placePlayerOnSafeGround(
+       findSafeGroundSpotNearDeath(pending.fallWorldLeft, pending.fallWorldRight,
+                                   pending.deathBottom),
+       true) ||
+     placePlayerOnSafeGround(pending.spot, true));
+  if(placed) {
     updateDataElement(data.lives);
     updateDataElement(data.score);
     updateDataElement(data.coins);
@@ -2253,8 +2356,9 @@ function respawnAfterFallDeath() {
     return;
   }
   // No safe ground could be found and the level restarts — but
-  // the time left at the fall is kept, never reset to 999.
-  var timeLeft = pending.time != null ? pending.time : data.time.amount;
+  // the time left at the death is kept (a time-up death already
+  // got its fresh clock above).
+  var timeLeft = data.time.amount;
   setMap();
   data.time.amount = timeLeft;
   updateDataElement(data.time);
@@ -2324,19 +2428,22 @@ function killPlayer(me, big) {
     }
   }
 
-  // A pit/lava fall in a 1-player game respawns on firm ground near
-  // the fall (respawnAfterFallDeath), not at the start of the level.
-  var fallRespawn = big == 2 && !map.random && !window.editing &&
+  // Any death in a 1-player game — pit/lava fall, enemy, time-up —
+  // respawns on firm ground near where Mario died
+  // (respawnAfterFallDeath), not back at the start of the level.
+  var fallRespawn = !map.random && !window.editing &&
                     !window.twoPlayerMode;
   if(fallRespawn) {
     window.pendingFallRespawn = {
       map: map,
       area: area,
       spot: window.safeGroundSpot,
+      fall: big == 2,
       // The clock keeps its remaining time across the respawn.
       time: data.time.amount,
       fallWorldLeft: me.left + gamescreen.left,
-      fallWorldRight: me.right + gamescreen.left
+      fallWorldRight: me.right + gamescreen.left,
+      deathBottom: me.bottom
     };
   }
 
@@ -2346,8 +2453,7 @@ function killPlayer(me, big) {
   me.nocollide = me.nomove = nokeys = 1;
   // CHEAT menu: infinite lives never spends a life.
   if(!(window.cheats && window.cheats.lives)) --data.lives.amount;
-  // Near-fall respawn keeps the score earned in the level; other
-  // deaths still reset it to the start-of-level score.
+  // Near-death respawn keeps the score earned in the level.
   if(!map.random && !fallRespawn) data.score.amount = data.scoreold;
   if(fallRespawn && data.lives.amount <= 0)
     window.pendingFallRespawn = null;
@@ -2360,7 +2466,10 @@ function killPlayer(me, big) {
     }, 35 * timer);
   }
   else if(fallRespawn && data.lives.amount > 0) {
-    window.reset = setTimeout(respawnAfterFallDeath, timer * 70);
+    // Falls respawn quickly; an enemy/time death first plays the
+    // usual death animation, then respawns near the death spot.
+    window.reset = setTimeout(respawnAfterFallDeath,
+                              timer * (big == 2 ? 70 : 280));
   }
   // If the map is normal, or failing that a game over is reached, timeout a reset
   else if(!map.random || data.lives.amount <= 0) {
@@ -3340,6 +3449,9 @@ function Coral(me, height) {
 function BridgeBase(me, width) {
   me.height = 4;
   me.spritewidth = 4;
+  // Bridge art is 4x4 units; without this the canvas defaulted to
+  // 8 units tall and the bridge could blank out like the lifts did.
+  me.spriteheight = 4;
   me.width = width * 8;
   me.repeat = true;
   setSolid(me, "bridge-base");

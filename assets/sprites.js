@@ -413,6 +413,11 @@ function refillThingCanvas(thing) {
     imageData = thing.imageData = context.getImageData(0, 0, canvas.width, canvas.height);
   memcpyU8(thing.sprite, imageData.data);
   context.putImageData(imageData, 0, 0);
+  // The canvas was repainted: any cached CanvasPattern made from it
+  // may be a snapshot of the old (possibly blank) pixels on some
+  // browsers, which is how the orange lift platforms could stay
+  // invisible while carrying Mario. Force a fresh pattern.
+  canvas.__pattern = null;
 }
 // Like refillThingCanvas, but for multiple sprites
 function refillThingCanvases(thing, parsed) {
@@ -499,6 +504,26 @@ function drawThingOnCanvas(context, me) {
 }
 // Used for the vast majority of sprites, where only one sprite is drawn
 function drawThingOnCanvasSingle(context, canvas, me, leftc, topc) {
+  // One-row repeaters (the orange-red lift platforms, bridge bases,
+  // castle bridges, treetops) are tiled with plain drawImage calls
+  // over just the visible span. Going through a cached
+  // CanvasPattern for these left them invisible on some phone
+  // browsers (Mario standing on air where the lift should be),
+  // while the big multi-row patterns (floor, flagpole) keep the
+  // faster pattern fill below.
+  if(me.repeat && canvas && canvas.width > 0 && me.unitheight <= canvas.height) {
+    var x0 = Math.max(leftc, 0),
+        x1 = Math.min(leftc + me.unitwidth, context.canvas.width),
+        y1 = Math.min(topc + me.unitheight, context.canvas.height),
+        tile = canvas.width, x, w;
+    if(x1 <= x0 || y1 <= Math.max(topc, 0)) return;
+    x = leftc + Math.floor((x0 - leftc) / tile) * tile;
+    for(; x < x1; x += tile) {
+      w = Math.min(tile, leftc + me.unitwidth - x);
+      context.drawImage(canvas, 0, 0, w, me.unitheight, x, topc, w, me.unitheight);
+    }
+    return;
+  }
   if(me.repeat) drawPatternOnCanvas(context, canvas, leftc, topc, me.unitwidth, me.unitheight);
   // else context.putImageData(me.context.getImageData(0, 0, me.spritewidthpixels, me.spriteheightpixels), leftc, topc);
   else context.drawImage(canvas, leftc, topc);

@@ -391,18 +391,15 @@ body.touch #touch-controls { display: block; }
  *
  * Round D-pad: the finger steers by direction from the center
  * and can slide around the circle to change direction without
- * lifting (see touch.js). The circle itself is deliberately
- * small — 26vmin (about 161px at the host page's 620px virtual
- * width for narrow phones, roughly 100px on a portrait iPhone)
- * so it fits one thumb — while the four direction arrows inside
- * it are large and easy to aim at. Raised above the
- * SELECT/PAUSE/FULL row like on a real NES pad. */
+ * lifting (see touch.js). Size and position are yesterday's
+ * (v17) 152px circle low in the corner, which fit the thumb
+ * better than the later raised, vmin-sized circle. */
 #dpad {
   position: fixed;
   left: 10px;
-  bottom: calc(max(env(safe-area-inset-bottom, 0px), 12px) + 52px);
-  width: min(26vmin, 168px);
-  height: min(26vmin, 168px);
+  bottom: max(env(safe-area-inset-bottom, 0px), 12px);
+  width: 152px;
+  height: 152px;
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.45);
   border: 2px solid rgba(255, 255, 255, 0.7);
@@ -415,21 +412,21 @@ body.touch #touch-controls { display: block; }
 .dpad-arrow {
   position: absolute;
   color: rgba(255, 255, 255, 0.85);
-  font-size: 34px;
+  font-size: 20px;
   line-height: 1;
   pointer-events: none;
 }
-.dpad-arrow-up { top: 3px; left: 50%; transform: translateX(-50%); }
-.dpad-arrow-down { bottom: 3px; left: 50%; transform: translateX(-50%); }
-.dpad-arrow-left { left: 5px; top: 50%; transform: translateY(-50%); }
-.dpad-arrow-right { right: 5px; top: 50%; transform: translateY(-50%); }
+.dpad-arrow-up { top: 9px; left: 50%; transform: translateX(-50%); }
+.dpad-arrow-down { bottom: 9px; left: 50%; transform: translateX(-50%); }
+.dpad-arrow-left { left: 11px; top: 50%; transform: translateY(-50%); }
+.dpad-arrow-right { right: 11px; top: 50%; transform: translateY(-50%); }
 #dpad-stick {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 32%;
-  height: 32%;
-  margin: -16% 0 0 -16%;
+  width: 60px;
+  height: 60px;
+  margin: -30px 0 0 -30px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.28);
   border: 2px solid rgba(255, 255, 255, 0.8);
@@ -497,24 +494,23 @@ body.touch #touch-controls { display: block; }
   color: #000;
   border-color: #fff;
 }
- * playfield, so turning the phone sideways never puts a
- * button over the game frame. The D-pad circle stays compact
- * for the short side of the screen (29vmin, with large arrows)
- * and FIRE/AUTO FIRE/JUMP stay big; SELECT/PAUSE/FULL remain
- * small pills in one row at the centre bottom, fitting in the
- * gap between the D-pad and the action buttons. */
+/* Landscape phones: the reserved strip is shorter, so the
+ * controls shrink to fit inside it — yesterday's 124px D-pad
+ * with a 50px stick — and SELECT/PAUSE/FULL sit in one row
+ * between the D-pad and the action buttons. Nothing overlaps
+ * the playfield or the HUD in either orientation. */
 @media (orientation: landscape) {
   #dpad {
-    width: min(29vmin, 132px);
-    height: min(29vmin, 132px);
+    width: 124px;
+    height: 124px;
     left: 10px;
     bottom: max(env(safe-area-inset-bottom, 0px), 10px);
   }
-  .dpad-arrow { font-size: 28px; }
-  .dpad-arrow-up { top: 2px; }
-  .dpad-arrow-down { bottom: 2px; }
-  .dpad-arrow-left { left: 4px; }
-  .dpad-arrow-right { right: 4px; }
+  #dpad-stick {
+    width: 50px;
+    height: 50px;
+    margin: -25px 0 0 -25px;
+  }
   #action-buttons {
     right: 10px;
     bottom: max(env(safe-area-inset-bottom, 0px), 10px);

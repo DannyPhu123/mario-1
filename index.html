@@ -30,6 +30,10 @@
         display: block;
         background: #000;
         transform-origin: 0 0;
+        /* Keep the pixel-art sprites (Mario, the monsters, the
+           orange-red lift platforms) crisp when the frame is
+           scaled down to a phone width instead of blurring them. */
+        image-rendering: pixelated;
       }
       .visually-hidden {
         position: absolute;
@@ -71,9 +75,10 @@
         World 1-1 and beyond, stomp enemies, hit blocks, grab coins and
         power-ups, and reach the flagpole at the end of each level.
         Grabbing a Star makes Mario flash gold and red while he is
-        invincible, like the original game. You start with 99 lives. Falling
-        into a pit or lava respawns you on firm ground near the fall,
-        before the pit, instead of restarting the level. A start
+        invincible, like the original game. You start with 99 lives. Dying
+        — falling into a pit or lava, touching an enemy, or running out of
+        time — respawns you on firm ground near where you died, instead of
+        restarting the level from the beginning. A start
         menu offers a 1-player or 2-player game; in 2-player games,
         Player 1 is Mario and Player 2 is Luigi, taking turns whenever
         one of them dies or finishes a level.
