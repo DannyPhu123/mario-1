@@ -262,8 +262,12 @@ function getSpriteFromLibrary(thing) {
 
 // The typical use case: given a sprite and thing+dimensions, expand it based on scale and write it to the sprite
 function expandObtainedSprite(sprite, thing, width, height, norefill) {
-  // With the rows set, repeat them by unitsize to create the final, parsed product
-  var parsed = new Uint8ClampedArray(sprite.length * scale),
+  // With the rows set, repeat them by unitsize to create the final, parsed product.
+  // Size it to the sprite canvas exactly: art shorter than its canvas
+  // (the moving platform's 4-unit art in an 8-unit canvas) is padded
+  // with transparency and longer art is truncated, instead of the
+  // length check in refillThingCanvas blanking the whole sprite.
+  var parsed = new Uint8ClampedArray(width * unitsize * height * unitsize * 4),
       rowsize = width * unitsizet4,
       // Sprite dimensions are in half-tiles: the raw art has
       // height * 2 rows, and each row is repeated `scale` times.
@@ -486,22 +490,7 @@ function drawThingOnCanvas(context, me) {
   // Sprite was left stale while off-screen (or its canvas was
   // resized under it): repaint it now that it shows.
   if(me.spriteDirty || !me.spriteKey) setThingSprite(me);
-  // Star invincibility: a steady gold glow around Mario instead of
-  // recolouring his whole sprite, which read as a colour glitch.
-  if(me.player && me.star && me.num_sprites == 1) {
-    context.save();
-    context.strokeStyle = "rgba(255, 200, 40, 0.9)";
-    context.lineWidth = Math.max(2, unitsize);
-    context.beginPath();
-    context.ellipse(leftc + me.spritewidth * unitsize / 2,
-                    topc + me.spriteheight * unitsize / 2,
-                    me.spritewidth * unitsize * 0.72,
-                    me.spriteheight * unitsize * 0.54,
-                    0, 0, Math.PI * 2);
-    context.stroke();
-    context.restore();
-  }
-  
+
   // If there's just one sprite, it's pretty simple
   // drawThingOnCanvasSingle(context, me.canvas, me, leftc, topc);
   if(me.num_sprites == 1) drawThingOnCanvasSingle(context, me.canvas, me, leftc, topc);

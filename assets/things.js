@@ -1641,11 +1641,11 @@ function movePlayer(me) {
     // eases him to a stop, like the original game — he does not stop
     // dead, and he can crouch-slide while the run key is still held.
     me.crouching = true;
-    // CHEAT: Always Fire Flower — keep the full-height standing
-    // fiery sprite while crouching (the low collision box below
-    // still applies, so sliding/pipes/crouch-cheat work as usual).
-    if(!(window.cheats && window.cheats.fire))
-      addClass(me, "crouching");
+    // Always show the crouching sprite when Down is held — every
+    // form has one (small, large and fiery, Mario and Luigi),
+    // including with the Always Fire Flower cheat on: pressing
+    // Down must visibly sit Mario down, not leave him standing.
+    addClass(me, "crouching");
     if(me.power != 1) {
       me.height = 11;
       me.tolyold = me.toly;
@@ -1656,6 +1656,20 @@ function movePlayer(me) {
     // Pipe movement
     if(me.resting.actionTop)
       me.resting.actionTop(me, me.resting, me.resting.transport);
+  }
+  else if(me.keys.crouch && me.crouching && me.resting &&
+          (" " + (me.className || "") + " ").indexOf(" crouching ") < 0) {
+    // Down is still held but a grow/shrink/respawn path stripped
+    // the pose class: sit back down instead of standing until the
+    // player releases and re-presses Down.
+    addClass(me, "crouching");
+    if(me.power != 1 && me.height != 11) {
+      me.height = 11;
+      me.tolyold = me.toly;
+      me.toly = unitsizet4;
+      updateBottom(me, 0);
+      updateSize(me);
+    }
   }
   
   // Running
@@ -1853,6 +1867,9 @@ function playerHopsOff(me, solid, addrun) {
 }
 
 function playerFires() {
+  // No shooting during cutscenes (flag walk, pipe, castle rescue):
+  // nokeys covers the walk-in, castleRescued the princess scene.
+  if(window.nokeys || player.castleRescued || player.dead) return;
   if(player.numballs >= 2) return;
   ++player.numballs;
   addClass(player, "firing");
@@ -1879,10 +1896,10 @@ function playerStar(me) {
   AudioPlayer.playTheme("Star", true);
   TimeHandler.addEvent(playerRemoveStar, 560, me);
   switchClass(me, "normal", "star");
-  // Mario keeps his normal colours for the whole invincibility,
-  // with a steady gold glow drawn around him (sprites.js).
-  // Recolouring the whole sprite through the star palettes read
-  // as a colour glitch, not as invincibility.
+  // Like the original game, Mario himself flashes gold and red:
+  // cycle his sprite through the star palettes in library.js
+  // (star.normal / star2 / star3 / star4), a few ticks per colour.
+  TimeHandler.addSpriteCycle(me, ["normal", "star2", "star3", "star4"], "star", 4);
 }
 function playerRemoveStar(me) {
   if(!me.star) return;
@@ -2904,12 +2921,42 @@ function Peach(me) {
 }
 // CollideCastleNPC is actually called by the FuncCollider
 function collideCastleNPC(me, collider) {
+  // Only the player rescues Toad/Peach. This trigger is a tall
+  // invisible wall, so fireballs (Auto Fire), enemies and items
+  // reach it too — and they have no .keys, so running this for
+  // them threw "me.keys.run" AFTER killNormal(collider) had
+  // already removed the trigger: Mario was left standing next to
+  // the princess with no way to finish the level. Ignore every
+  // non-player touch and leave the trigger in place for Mario.
+  if(!me || !me.player || !collider || collider.castleNPCDone) return;
+  collider.castleNPCDone = true;
   killNormal(collider);
-  me.keys.run = 0;
+  // Rescue cutscene: Mario stops here and cannot shoot the
+  // princess while the text plays and the level ends. Lock the
+  // keys (manual FIRE), flag the player so Auto Fire / playerFires
+  // stay off even though the AUTO FIRE setting itself is kept for
+  // the next level, and clear any fireballs already in flight.
+  me.castleRescued = true;
+  nokeys = notime = true;
+  if(!me.keys) me.keys = new Keys();
+  me.keys.run = me.keys.sprint = me.keys.crouch = me.keys.jump = me.keys.up = 0;
+  me.xvel = 0;
+  me.crouching = false;
+  if(me.power != 1 && me.height != 16) {
+    me.height = 16;
+    updateBottom(me, 0);
+    updateSize(me);
+  }
+  removeClasses(me, "crouching running skidding firing");
+  if(window.characters)
+    for(var ci = characters.length - 1; ci >= 0; --ci)
+      if(characters[ci].title == "FireBall") killNormal(characters[ci]);
   TimeHandler.addEvent(function(text) {
     var i;
+    text = text || [];
     for(i = 0; i < text.length; ++i)
-      TimeHandler.addEvent(proliferate, i * 70, text[i].element, {style: {visibility: "visible"}});
+      if(text[i] && text[i].element)
+        TimeHandler.addEvent(proliferate, i * 70, text[i].element, {style: {visibility: "visible"}});
     TimeHandler.addEvent(endLevel, (i + 3) * 70);
   }, 21, collider.text);
 } 
@@ -2934,6 +2981,11 @@ function Platform(me, width, settings) {
   me.width = (width || 4) * 4;
   me.height = 4;
   me.spritewidth = 4;
+  // The platform art is 4x4 units. Without this the sprite canvas
+  // defaulted to 8 units tall, the art filled only its top half,
+  // and the canvas-size check in refillThingCanvas blanked it —
+  // lifts carried Mario invisibly, standing on air.
+  me.spriteheight = 4;
   me.moving = 0;
   me.repeat = me.killonend = true;
   if(typeof(settings) == "function") settings  = [settings];
@@ -3032,7 +3084,10 @@ function Flag(me) {
   setSolid(me, "flag");
 }
 function FlagPole(me) {
-  me.width = 1;
+  // 3 units wide (was 1): a 1-unit pole was nearly invisible on a
+  // phone screen. maps.js places it 1 unit further left so its
+  // centre stays where it was, under the ball and beside the flag.
+  me.width = 3;
   me.height = 72;
   me.nocollide = me.repeat = true;
   setSolid(me, "flagpole");

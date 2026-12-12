@@ -277,6 +277,9 @@ window.autofire_pressed = false;
 window.autofire_cool = 0;
 window.sprint_held = false;
 function toggleAutoFire(fromKey) {
+  // Not during the castle rescue cutscene: Mario has stopped
+  // shooting and the level is ending; keep the setting as-is.
+  if(window.player && player.castleRescued) return;
   // Ignore key auto-repeat while C is held down
   if(fromKey && window.autofire_pressed) return;
   if(fromKey) window.autofire_pressed = true;

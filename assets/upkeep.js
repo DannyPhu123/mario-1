@@ -34,7 +34,11 @@ function upkeep() {
   // steps (instead of after, as before) means a held FIRE always
   // makes Mario run at full speed in the very next step, even if a
   // respawn handed him a fresh keys object mid-hold.
-  if(window.player && player.alive && !player.dead && player.keys && !player.keys.crouch) {
+  // Cutscenes (nokeys: flag walk, pipe, castle rescue) must not
+  // shoot either: Auto Fire used to keep firing at the princess
+  // while Mario stood next to her waiting for the level to end.
+  if(window.player && player.alive && !player.dead && player.keys && !player.keys.crouch &&
+     !window.nokeys && !player.castleRescued) {
     if(window.sprint_held || window.autofire) player.keys.sprint = 1;
     if(window.autofire && player.power == 3 && !window.menuOpen &&
        !(window.cheatPanelOpen && cheatPanelOpen()) &&
@@ -87,17 +91,15 @@ function upkeep() {
   refillCanvas();
 }
 
-// CHEAT: always fire flower. Fire Mario keeps his full height and
-// fiery sprite for as long as the cheat is on: power, body height,
-// sprite height and the small/fiery classes are all held at fire
-// form, at every render (refillCanvas calls this first), so no
-// single frame can show him shrunk — not the grow/shrink
-// animations, not entering a level, and not the crouch pose.
-// Crouching still lowers his collision box (he can slide under
-// blocks and enter pipes, and the crouch cheat still reads the
-// held key), but the standing fiery sprite is drawn at full
-// height with its feet on the ground instead of the short
-// crouching sprite.
+// CHEAT: always fire flower. Fire Mario keeps his fiery form for
+// as long as the cheat is on: power, sprite height and the
+// small/fiery classes are all held at fire form, at every render
+// (refillCanvas calls this first), so no single frame can show
+// him shrunk — not the grow/shrink animations and not entering a
+// level. Crouching is the one deliberate exception: holding Down
+// shows the fiery crouching sprite with its low collision box
+// (he can slide under blocks and enter pipes), exactly like
+// normal fire Mario; releasing Down stands him back up.
 function enforceAlwaysFireFlower() {
   if(!(window.cheats && window.cheats.fire && window.player &&
        player.alive && !player.dead && !player.dying))
@@ -130,16 +132,21 @@ function enforceAlwaysFireFlower() {
       player.spriteKey = null;
     }
     if(player.crouching) {
-      // Keep the low crouch collision box; only the pose changes.
+      // Restoring fire form above (playerGetsBig) strips the
+      // crouching class; put the pose back with its low box so a
+      // held Down keeps Mario visibly seated.
       player.height = 11;
       updateBottom(player, 0);
       updateSize(player);
+      if((" " + (player.className || "") + " ").indexOf(" crouching ") < 0)
+        addClass(player, "crouching", true);
     }
     setThingSprite(player);
   }
-  else if(crouchPose) {
-    removeClass(player, "crouching");
-    setThingSprite(player);
+  else if(player.crouching && !crouchPose) {
+    // Crouching but the pose class was lost (grow/shrink/respawn
+    // paths strip it): restore the seated sprite.
+    addClass(player, "crouching");
   }
 }
 
