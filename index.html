@@ -30,10 +30,11 @@
         display: block;
         background: #000;
         transform-origin: 0 0;
-        /* Keep the pixel-art sprites (Mario, the monsters, the
-           orange-red lift platforms) crisp when the frame is
-           scaled down to a phone width instead of blurring them. */
-        image-rendering: pixelated;
+        /* No image-rendering: pixelated on the frame: that was
+           added after the smooth build and forced the phone to
+           rescale the whole game frame in software every frame,
+           which made the game stutter. The canvas inside keeps
+           its own pixelated rendering, as in the smooth build. */
       }
       .visually-hidden {
         position: absolute;
